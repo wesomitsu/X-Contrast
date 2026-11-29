@@ -46,3 +46,14 @@ test('parses space-separated rgb() and hsl()', () => {
   assert.deepEqual(parseColor('hsl(0 100% 50% / 1)'), [255, 0, 0]);
   for (const v of ['rgb(1 2)', 'rgb(1 2 3 4)', 'rgb(300 0 0)', 'rgb(0 0 0 / 2)']) assert.equal(parseColor(v), null, v);
 });
+
+test('parses oklch() and oklab()', () => {
+  assert.deepEqual(parseColor('oklch(1 0 0)'), [255, 255, 255]);
+  assert.deepEqual(parseColor('oklch(0% 0 0)'), [0, 0, 0]);
+  assert.deepEqual(parseColor('oklab(0.627955 0.224863 0.125846)'), [255, 0, 0]);
+  assert.deepEqual(parseColor('OKLCH(62.8% 0.2577 29.23deg)'), [255, 0, 0]);
+  assert.deepEqual(parseColor('oklch(62.3% 0.214 259.815)'), [43, 127, 255]); // Tailwind v4 blue-500, #2b7fff
+  assert.deepEqual(parseColor('oklch(0.5 0.1 120 / 50%)'), [92, 107, 33, 0.5]);
+  assert.equal(parseColor('oklch(1.5 0 0)'), null);
+  assert.equal(parseColor('oklch(0.5 0.1 20%)'), null);
+});
