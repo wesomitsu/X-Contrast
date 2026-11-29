@@ -59,3 +59,9 @@ test('finds pairs written with space-separated rgb()', () => {
   assert.equal(pair.text, 'rgb(255 255 255)');
   assert.equal(pair.background, 'rgb(29 78 216 / 90%)');
 });
+
+test('finds pairs written with oklch()', () => {
+  const [pair] = findColorPairs('.a { color: oklch(98.5% 0 0); background: oklch(62.3% 0.214 259.815); }');
+  assert.equal(pair.text, 'oklch(98.5% 0 0)');
+  assert.equal(pair.background, 'oklch(62.3% 0.214 259.815)');
+});

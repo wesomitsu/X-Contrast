@@ -36,7 +36,7 @@ const NAMED = Object.fromEntries(
 );
 NAMED.transparent = [0, 0, 0, 0];
 
-// Returns [r, g, b] or [r, g, b, a] for #rgb(a), #rrggbb(aa), rgb(a)(), hsl(a)() (comma or space separated),
+// Returns [r, g, b] or [r, g, b, a] for #rgb(a), #rrggbb(aa), rgb(a)(), hsl(a)() (comma or space separated), oklch(), oklab(),
 // a named color or transparent; null otherwise.
 export function parseColor(input) {
   let value = String(input).trim().toLowerCase();
@@ -48,7 +48,23 @@ export function parseColor(input) {
   value = value.replace(/^(hsla?\(\s*[\d.]+)deg\b/, '$1');
   if (Object.hasOwn(NAMED, value)) return NAMED[value];
 
-  let m = value.match(/^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/);
+  // oklch(L C H [/ A]) and oklab(L a b [/ A]), as Tailwind v4 and modern design tokens write them.
+  let m = value.match(/^(oklch|oklab)\(\s*([\d.]+%?)\s+(-?[\d.]+%?)\s+(-?[\d.]+(?:%|deg)?)\s*(?:\/\s*([\d.]+%?)\s*)?\)$/);
+  if (m) {
+    const num = (raw, percentOf) => (raw.endsWith('%') ? (parseFloat(raw) / 100) * percentOf : parseFloat(raw));
+    const L = num(m[2], 1);
+    let x = num(m[3], 0.4);
+    let y = m[1] === 'oklab' ? num(m[4], 0.4) : null;
+    if (m[1] === 'oklch' && m[4].endsWith('%')) return null;
+    if (m[1] === 'oklch') [x, y] = [x * Math.cos((parseFloat(m[4]) * Math.PI) / 180), x * Math.sin((parseFloat(m[4]) * Math.PI) / 180)];
+    const alpha = parseAlpha(m[5]);
+    if (L > 1 || alpha === null) return null;
+    const rgb = oklabToRgb(L, x, y);
+    return alpha < 1 ? [...rgb, alpha] : rgb;
+  }
+
+
+  m = value.match(/^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/);
   if (m) {
     const hex = m[1].length <= 4 ? [...m[1]].map((c) => c + c).join('') : m[1];
     const rgb = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -74,6 +90,22 @@ export function parseColor(input) {
     return alpha < 1 ? [f(0), f(8), f(4), alpha] : [f(0), f(8), f(4)];
   }
   return null;
+}
+
+// OKLab to sRGB (0-255); colors outside sRGB are clipped to it.
+function oklabToRgb(L, a, b) {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const linear = [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ];
+  return linear.map((c) => {
+    const v = Math.min(1, Math.max(0, c));
+    return Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055));
+  });
 }
 
 function parseAlpha(raw) {
