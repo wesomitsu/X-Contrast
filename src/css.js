@@ -7,9 +7,14 @@ const COLOR_TOKEN = /#[\da-f]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)|ok(?:lch|lab)
 export function findColorPairs(css) {
   // A rule right after /* x-contrast-ignore */ is skipped.
   const marked = css.replace(/\/\*\s*x-contrast-ignore\s*\*\/\s*/g, (c) => c.replace(/[^\n]/g, ' ') + '\u0000');
-  const clean = marked.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '));
+  let clean = marked.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '));
   const vars = new Map();
   for (const m of clean.matchAll(/(--[\w-]+)\s*:\s*([^;{}]+)/g)) vars.set(m[1], m[2].trim());
+  // SCSS variables ($brand: #1d4ed8;), each with the last value set in the file.
+  const scss = new Map();
+  for (const m of clean.matchAll(/(\$[\w-]+)\s*:\s*([^;{}]+)/g)) scss.set(m[1], m[2].replace(/!default/i, '').trim());
+  // Blank the declarations so they don't read as part of the next selector.
+  clean = clean.replace(/\$[\w-]+\s*:[^;{}]*;/g, (d) => d.replace(/[^\n]/g, ' '));
   const pairs = [];
   for (const m of clean.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     let text = null;
@@ -20,7 +25,7 @@ export function findColorPairs(css) {
       const i = decl.indexOf(':');
       if (i < 0) continue;
       const prop = decl.slice(0, i).trim().toLowerCase();
-      const value = resolveVars(decl.slice(i + 1).replace(/!important/i, '').trim(), vars);
+      const value = resolveVars(decl.slice(i + 1).replace(/!important/i, '').trim(), vars, scss);
       if (prop === 'color') text = firstColor(value);
       else if (prop === 'background-color' || prop === 'background') background = firstColor(value) ?? background;
       else if (prop === 'font-size') size = toPx(value);
@@ -40,10 +45,11 @@ export function findColorPairs(css) {
   return pairs;
 }
 
-// Replaces var(--name) and var(--name, fallback) with their values (a few levels deep).
-function resolveVars(value, vars) {
-  for (let depth = 0; depth < 5 && value.includes('var('); depth++) {
+// Replaces var(--name), var(--name, fallback) and SCSS $name with their values (a few levels deep).
+function resolveVars(value, vars, scss) {
+  for (let depth = 0; depth < 5 && /var\(|\$/.test(value); depth++) {
     value = value.replace(/var\(\s*(--[\w-]+)\s*(?:,\s*([^()]*))?\)/g, (all, name, fallback) => vars.get(name) ?? fallback?.trim() ?? all);
+    value = value.replace(/\$[\w-]+/g, (name) => scss.get(name) ?? name);
   }
   return value;
 }
