@@ -65,3 +65,12 @@ test('finds pairs written with oklch()', () => {
   assert.equal(pair.text, 'oklch(98.5% 0 0)');
   assert.equal(pair.background, 'oklch(62.3% 0.214 259.815)');
 });
+
+test('resolves SCSS variables defined in the same file', () => {
+  const css = `$brand: #1d4ed8;\n$ink: $white !default;\n$white: #fff;\n.btn { color: $ink; background: $brand; }\n.muted { color: $missing; background: #fff; }`;
+  const pairs = findColorPairs(css);
+  assert.equal(pairs.length, 1);
+  assert.equal(pairs[0].text, '#fff');
+  assert.equal(pairs[0].background, '#1d4ed8');
+  assert.equal(pairs[0].line, 4);
+});
