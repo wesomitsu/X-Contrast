@@ -1,4 +1,4 @@
-const STYLE_FILES = /\.(css|scss)$/i;
+const STYLE_FILES = /\.(css|scss|less)$/i;
 const MARKUP_FILES = /\.(html?|vue|svelte|astro)$/i;
 
 export function isCheckable(filename) {
