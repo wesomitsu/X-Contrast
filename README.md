@@ -40,6 +40,7 @@ The same table is added to the run's summary page, and each failing rule is flag
 |---|---|---|
 | `level` | `AA` | `AA` (4.5:1, or 3:1 for large text) or `AAA` (7:1, or 4.5:1) |
 | `paths` | (all) | Only check files under these folders, comma or newline separated |
+| `exclude` | (none) | Skip files under these folders (like `vendor/, dist/`), even inside `paths` |
 | `comment` | `true` | Post or update the PR comment |
 | `fail-on-error` | `true` | Fail the job when a pair misses the level |
 | `token` | `github.token` | Token used to read the PR and write the comment |

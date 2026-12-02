@@ -65,6 +65,25 @@ test('paths limits which files are checked', async () => {
   }
 });
 
+test('exclude skips files, even inside paths', async () => {
+  const { env, client, comments } = setup({
+    'src/a.css': '.x { color: #000; background: #fff; }',
+    'src/vendor/lib.css': '.y { color: #777; background: #fff; }',
+    'dist/app.css': '.z { color: #777; background: #fff; }',
+  });
+  process.env.INPUT_PATHS = 'src';
+  process.env.INPUT_EXCLUDE = 'src/vendor/, ./dist';
+  try {
+    assert.equal(await run({ env, client }), 0);
+    assert.match(comments[0].body, /all 1 color pairs pass/);
+    delete process.env.INPUT_PATHS;
+    assert.equal(await run({ env, client }), 0);
+  } finally {
+    delete process.env.INPUT_PATHS;
+    delete process.env.INPUT_EXCLUDE;
+  }
+});
+
 test('writes the report to the job summary', async () => {
   const { env, client } = setup({ 'a.css': '.x { color: #000; background: #fff; }' });
   env.GITHUB_STEP_SUMMARY = join(mkdtempSync(join(tmpdir(), 'xc-')), 'summary.md');
