@@ -19,10 +19,14 @@ export async function run({ env = process.env, client } = {}) {
   const gh = client ?? createClient({ token: input('token'), repo: env.GITHUB_REPOSITORY });
 
   // Optional comma/newline separated folder or file prefixes, e.g. "src/styles, app/".
-  const paths = input('paths').split(/[\n,]/).map((p) => p.trim().replace(/^\.\//, '')).filter(Boolean);
-  const inPaths = (name) => paths.length === 0 || paths.some((p) => name === p || name.startsWith(p.endsWith('/') ? p : `${p}/`));
+  // `exclude` takes the same form and wins, e.g. "vendor/, dist/".
+  const list = (name) => input(name).split(/[\n,]/).map((p) => p.trim().replace(/^\.\//, '')).filter(Boolean);
+  const under = (name, p) => name === p || name.startsWith(p.endsWith('/') ? p : `${p}/`);
+  const paths = list('paths');
+  const exclude = list('exclude');
+  const wanted = (name) => (paths.length === 0 || paths.some((p) => under(name, p))) && !exclude.some((p) => under(name, p));
   const files = (await gh.changedFiles(pr.number)).filter(
-    (f) => isCheckable(f.filename) && f.status !== 'removed' && inPaths(f.filename),
+    (f) => isCheckable(f.filename) && f.status !== 'removed' && wanted(f.filename),
   );
   const results = [];
   for (const file of files) {
