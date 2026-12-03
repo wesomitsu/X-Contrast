@@ -36,7 +36,7 @@ const NAMED = Object.fromEntries(
 );
 NAMED.transparent = [0, 0, 0, 0];
 
-// Returns [r, g, b] or [r, g, b, a] for #rgb(a), #rrggbb(aa), rgb(a)(), hsl(a)() (comma or space separated), oklch(), oklab(),
+// Returns [r, g, b] or [r, g, b, a] for #rgb(a), #rrggbb(aa), rgb(a)(), hsl(a)() (comma or space separated), hwb(), oklch(), oklab(),
 // a named color or transparent; null otherwise.
 export function parseColor(input) {
   let value = String(input).trim().toLowerCase();
@@ -86,6 +86,21 @@ export function parseColor(input) {
     const f = (n) => {
       const k = (n + h / 30) % 12;
       return Math.round(255 * (l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+    };
+    return alpha < 1 ? [f(0), f(8), f(4), alpha] : [f(0), f(8), f(4)];
+  }
+  // hwb(H W% B% [/ A]): a hue, then how much white and black to mix in.
+  m = value.match(/^hwb\(\s*([\d.]+)(?:deg)?\s+([\d.]+)%\s+([\d.]+)%\s*(?:\/\s*([\d.]+%?)\s*)?\)$/);
+  if (m) {
+    const h = Number(m[1]);
+    let [w, b] = [Number(m[2]) / 100, Number(m[3]) / 100];
+    const alpha = parseAlpha(m[4]);
+    if (h > 360 || w > 1 || b > 1 || alpha === null) return null;
+    if (w + b > 1) [w, b] = [w / (w + b), b / (w + b)];
+    const f = (n) => {
+      const k = (n + h / 30) % 12;
+      const pure = 0.5 - 0.5 * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+      return Math.round(255 * (pure * (1 - w - b) + w));
     };
     return alpha < 1 ? [f(0), f(8), f(4), alpha] : [f(0), f(8), f(4)];
   }

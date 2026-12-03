@@ -57,3 +57,12 @@ test('parses oklch() and oklab()', () => {
   assert.equal(parseColor('oklch(1.5 0 0)'), null);
   assert.equal(parseColor('oklch(0.5 0.1 20%)'), null);
 });
+
+test('parses hwb()', () => {
+  assert.deepEqual(parseColor('hwb(0 0% 0%)'), [255, 0, 0]);
+  assert.deepEqual(parseColor('hwb(120deg 0% 50%)'), [0, 128, 0]);
+  assert.deepEqual(parseColor('hwb(240 20% 20%)'), [51, 51, 204]);
+  assert.deepEqual(parseColor('hwb(0 60% 60%)'), [128, 128, 128]);
+  assert.deepEqual(parseColor('hwb(0 100% 0% / 50%)'), [255, 255, 255, 0.5]);
+  for (const v of ['hwb(0 0 0)', 'hwb(400 0% 0%)', 'hwb(0 120% 0%)', 'hwb(0, 0%, 0%)']) assert.equal(parseColor(v), null, v);
+});

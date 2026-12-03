@@ -74,3 +74,9 @@ test('resolves SCSS variables defined in the same file', () => {
   assert.equal(pairs[0].background, '#1d4ed8');
   assert.equal(pairs[0].line, 4);
 });
+
+test('reads hwb() in the background shorthand', () => {
+  assert.deepEqual(findColorPairs('.a { color: #fff; background: hwb(220 10% 30%) url(x.png) no-repeat; }'), [
+    { selector: '.a', line: 1, text: '#fff', background: 'hwb(220 10% 30%)', large: false },
+  ]);
+});
