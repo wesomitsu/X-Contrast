@@ -1,6 +1,6 @@
 import { parseColor } from './contrast.js';
 
-const COLOR_TOKEN = /#[\da-f]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)|ok(?:lch|lab)\([^)]*\)|\b[a-z]+\b/gi;
+const COLOR_TOKEN = /#[\da-f]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)|hwb\([^)]*\)|ok(?:lch|lab)\([^)]*\)|\b[a-z]+\b/gi;
 
 // Finds rules that set both a text color and a background color, and
 // returns { selector, line, text, background } for each one.
