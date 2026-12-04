@@ -63,7 +63,7 @@ The same table is added to the run's summary page, and each failing rule is flag
 ## What it understands
 
 - Files: `.css`, `.scss`, `.less`, and `<style>` blocks in `.html`, `.vue`, `.svelte` and `.astro`
-- Colors: `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb()`, `rgba()`, `hsl()`, `hsla()` (comma or space separated, like `rgb(29 78 216 / 50%)`), `hwb()`, `oklch()` and `oklab()` (like Tailwind v4's `oklch(62.3% 0.214 259.815)`; colors outside sRGB are clipped to it), every CSS named color (`navy`, `rebeccapurple`...) and `transparent`
+- Colors: `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb()`, `rgba()`, `hsl()`, `hsla()` (comma or space separated, like `rgb(29 78 216 / 50%)`), `hwb()`, `oklch()` and `oklab()` (like Tailwind v4's `oklch(62.3% 0.214 259.815)`; colors outside sRGB are clipped to it), `lab()` and `lch()`, every CSS named color (`navy`, `rebeccapurple`...) and `transparent`
 - See-through text is blended over its background; a see-through background is assumed to sit on white
 - Properties: `color` with `background-color` or `background` in the same rule
 - CSS variables defined in the same file, including `var(--x, fallback)`, SCSS variables (`$brand: #1d4ed8;`) and Less variables (`@brand: #1d4ed8;`)

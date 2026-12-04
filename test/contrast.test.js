@@ -47,6 +47,17 @@ test('parses space-separated rgb() and hsl()', () => {
   for (const v of ['rgb(1 2)', 'rgb(1 2 3 4)', 'rgb(300 0 0)', 'rgb(0 0 0 / 2)']) assert.equal(parseColor(v), null, v);
 });
 
+test('parses lab() and lch()', () => {
+  assert.deepEqual(parseColor('lab(100 0 0)'), [255, 255, 255]);
+  assert.deepEqual(parseColor('lab(50% 0 0)'), [119, 119, 119]);
+  assert.deepEqual(parseColor('lab(54.29 80.8 69.89)'), [255, 0, 0]);
+  assert.deepEqual(parseColor('LAB(54.29% 64.64% 55.91%)'), [255, 0, 0]);
+  assert.deepEqual(parseColor('lch(32.39 61.24 308.86deg)'), [102, 51, 153]); // rebeccapurple
+  assert.deepEqual(parseColor('lab(50 0 0 / 0.5)'), [119, 119, 119, 0.5]);
+  assert.equal(parseColor('lab(101 0 0)'), null);
+  assert.equal(parseColor('lch(50 10 10%)'), null);
+});
+
 test('parses oklch() and oklab()', () => {
   assert.deepEqual(parseColor('oklch(1 0 0)'), [255, 255, 255]);
   assert.deepEqual(parseColor('oklch(0% 0 0)'), [0, 0, 0]);

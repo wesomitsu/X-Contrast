@@ -36,7 +36,7 @@ const NAMED = Object.fromEntries(
 );
 NAMED.transparent = [0, 0, 0, 0];
 
-// Returns [r, g, b] or [r, g, b, a] for #rgb(a), #rrggbb(aa), rgb(a)(), hsl(a)() (comma or space separated), hwb(), oklch(), oklab(),
+// Returns [r, g, b] or [r, g, b, a] for #rgb(a), #rrggbb(aa), rgb(a)(), hsl(a)() (comma or space separated), hwb(), oklch(), oklab(), lab(), lch(),
 // a named color or transparent; null otherwise.
 export function parseColor(input) {
   let value = String(input).trim().toLowerCase();
@@ -63,6 +63,20 @@ export function parseColor(input) {
     return alpha < 1 ? [...rgb, alpha] : rgb;
   }
 
+  // lab(L a b [/ A]) and lch(L C H [/ A]): CIE Lab, as design tools export it.
+  m = value.match(/^(lab|lch)\(\s*([\d.]+%?)\s+(-?[\d.]+%?)\s+(-?[\d.]+(?:%|deg)?)\s*(?:\/\s*([\d.]+%?)\s*)?\)$/);
+  if (m) {
+    const num = (raw, percentOf) => (raw.endsWith('%') ? (parseFloat(raw) / 100) * percentOf : parseFloat(raw));
+    const L = num(m[2], 100);
+    let x = num(m[3], m[1] === 'lab' ? 125 : 150);
+    let y = m[1] === 'lab' ? num(m[4], 125) : null;
+    if (m[1] === 'lch' && m[4].endsWith('%')) return null;
+    if (m[1] === 'lch') [x, y] = [x * Math.cos((parseFloat(m[4]) * Math.PI) / 180), x * Math.sin((parseFloat(m[4]) * Math.PI) / 180)];
+    const alpha = parseAlpha(m[5]);
+    if (L > 100 || alpha === null) return null;
+    const rgb = labToRgb(L, x, y);
+    return alpha < 1 ? [...rgb, alpha] : rgb;
+  }
 
   m = value.match(/^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/);
   if (m) {
@@ -112,11 +126,34 @@ function oklabToRgb(L, a, b) {
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
   const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
   const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
-  const linear = [
+  return linearToRgb([
     4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
     -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
     -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ]);
+}
+
+// CIE Lab (D50) to sRGB (0-255), via XYZ and the Bradford D50 to D65 adaptation.
+function labToRgb(L, a, b) {
+  const [e, k] = [216 / 24389, 24389 / 27];
+  const fy = (L + 16) / 116;
+  const [fx, fz] = [fy + a / 500, fy - b / 200];
+  const inv = (f) => (f ** 3 > e ? f ** 3 : (116 * f - 16) / k);
+  const [X, Y, Z] = [inv(fx) * 0.3457 / 0.3585, L > k * e ? fy ** 3 : L / k, inv(fz) * (1 - 0.3457 - 0.3585) / 0.3585];
+  const d65 = [
+    0.955473421488075 * X - 0.02309845494876471 * Y + 0.06325924320057072 * Z,
+    -0.0283697093338637 * X + 1.0099953980813041 * Y + 0.021041441191917323 * Z,
+    0.012314014864481998 * X - 0.020507649298898964 * Y + 1.330365926242124 * Z,
   ];
+  return linearToRgb([
+    3.2409699419045226 * d65[0] - 1.537383177570094 * d65[1] - 0.4986107602930034 * d65[2],
+    -0.9692436362808796 * d65[0] + 1.8759675015077202 * d65[1] + 0.04155505740717559 * d65[2],
+    0.05563007969699366 * d65[0] - 0.20397695888897652 * d65[1] + 1.0569715142428786 * d65[2],
+  ]);
+}
+
+// Linear-light sRGB to 0-255; values outside sRGB are clipped to it.
+function linearToRgb(linear) {
   return linear.map((c) => {
     const v = Math.min(1, Math.max(0, c));
     return Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055));
