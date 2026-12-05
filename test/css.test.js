@@ -80,3 +80,10 @@ test('reads hwb() in the background shorthand', () => {
     { selector: '.a', line: 1, text: '#fff', background: 'hwb(220 10% 30%)', large: false },
   ]);
 });
+
+test('finds lab() and lch() colors in rules', () => {
+  const pairs = findColorPairs('.a { color: lab(30% 20 -40); background: lch(95 5 90deg); }');
+  assert.equal(pairs.length, 1);
+  assert.equal(pairs[0].text, 'lab(30% 20 -40)');
+  assert.equal(pairs[0].background, 'lch(95 5 90deg)');
+});
