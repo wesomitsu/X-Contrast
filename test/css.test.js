@@ -87,3 +87,12 @@ test('finds lab() and lch() colors in rules', () => {
   assert.equal(pairs[0].text, 'lab(30% 20 -40)');
   assert.equal(pairs[0].background, 'lch(95 5 90deg)');
 });
+
+test('reads a rule that holds nested rules', () => {
+  const pairs = findColorPairs('.card {\n  color: #999;\n  background: #fff;\n  &:hover { color: #000; background: #eee; }\n}\n@media (min-width: 40em) { .x { color: #aaa; background: #fff; } }');
+  assert.deepEqual(pairs.map((p) => [p.selector, p.line, p.text, p.background]), [
+    ['.card', 1, '#999', '#fff'],
+    ['&:hover', 4, '#000', '#eee'],
+    ['.x', 6, '#aaa', '#fff'],
+  ]);
+});

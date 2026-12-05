@@ -16,33 +16,54 @@ export function findColorPairs(css) {
   // Blank the declarations so they don't read as part of the next selector.
   clean = clean.replace(/[$@][\w-]+\s*:[^;{}]*;/g, (d) => d.replace(/[^\n]/g, ' '));
   const pairs = [];
-  for (const m of clean.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    let text = null;
-    let background = null;
-    let size = null;
-    let bold = false;
-    for (const decl of m[2].split(';')) {
-      const i = decl.indexOf(':');
-      if (i < 0) continue;
-      const prop = decl.slice(0, i).trim().toLowerCase();
-      const value = resolveVars(decl.slice(i + 1).replace(/!important/i, '').trim(), vars, scss);
-      if (prop === 'color') text = firstColor(value);
-      else if (prop === 'background-color' || prop === 'background') background = firstColor(value) ?? background;
-      else if (prop === 'font-size') size = toPx(value);
-      else if (prop === 'font-weight') bold = value === 'bold' || value === 'bolder' || Number(value) >= 700;
-    }
-    if (text && background && !m[1].trimStart().startsWith('\u0000')) {
-      const start = m.index + m[1].length - m[1].trimStart().length;
-      pairs.push({
-        selector: m[1].replace('\u0000', '').trim().replace(/\s+/g, ' '),
-        line: clean.slice(0, start).split('\n').length,
-        text,
-        background,
-        large: size !== null && (size >= 24 || (size >= 18.66 && bold)),
-      });
+  // Walk the blocks with a stack so a rule's own declarations count even when it
+  // holds nested rules (SCSS, Less, CSS nesting) or sits inside @media.
+  const stack = [];
+  let last = 0;
+  for (let i = 0; i < clean.length; i++) {
+    if (clean[i] === '{') {
+      const seg = clean.slice(last, i);
+      const cut = seg.lastIndexOf(';') + 1;
+      if (stack.length) stack.at(-1).body += seg.slice(0, cut);
+      stack.push({ head: seg.slice(cut), at: last + cut, body: '' });
+      last = i + 1;
+    } else if (clean[i] === '}') {
+      const block = stack.pop();
+      if (block) {
+        block.body += clean.slice(last, i);
+        const pair = readRule(block, clean, vars, scss);
+        if (pair) pairs.push(pair);
+      }
+      last = i + 1;
     }
   }
-  return pairs;
+  // Inner rules close first; report in file order.
+  return pairs.sort((a, b) => a.line - b.line);
+}
+
+function readRule({ head, at, body }, css, vars, scss) {
+  let text = null;
+  let background = null;
+  let size = null;
+  let bold = false;
+  for (const decl of body.split(';')) {
+    const i = decl.indexOf(':');
+    if (i < 0) continue;
+    const prop = decl.slice(0, i).trim().toLowerCase();
+    const value = resolveVars(decl.slice(i + 1).replace(/!important/i, '').trim(), vars, scss);
+    if (prop === 'color') text = firstColor(value);
+    else if (prop === 'background-color' || prop === 'background') background = firstColor(value) ?? background;
+    else if (prop === 'font-size') size = toPx(value);
+    else if (prop === 'font-weight') bold = value === 'bold' || value === 'bolder' || Number(value) >= 700;
+  }
+  if (!text || !background || head.trimStart().startsWith('\u0000')) return null;
+  return {
+    selector: head.replace('\u0000', '').trim().replace(/\s+/g, ' '),
+    line: css.slice(0, at + head.length - head.trimStart().length).split('\n').length,
+    text,
+    background,
+    large: size !== null && (size >= 24 || (size >= 18.66 && bold)),
+  };
 }
 
 // Replaces var(--name), var(--name, fallback), SCSS $name and Less @name with their values (a few levels deep).
