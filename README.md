@@ -67,7 +67,7 @@ The same table is added to the run's summary page, and each failing rule is flag
 - See-through text is blended over its background; a see-through background is assumed to sit on white
 - Properties: `color` with `background-color` or `background` in the same rule, including rules that hold nested rules (SCSS, Less, CSS nesting) and rules inside `@media`
 - CSS variables defined in the same file, including `var(--x, fallback)`, SCSS variables (`$brand: #1d4ed8;`) and Less variables (`@brand: #1d4ed8;`)
-- Large text: `font-size` of 24px+, or 18.66px+ with bold, in the same rule (px, pt, rem/em at 16px)
+- Large text: `font-size` of 24px+, or 18.66px+ with bold, in the same rule, from `font-size`/`font-weight` or the `font` shorthand (px, pt, rem/em at 16px)
 
 On pull requests from forks, the default token can't write comments. Set
 `comment: 'false'` there and read the results in the job log instead.

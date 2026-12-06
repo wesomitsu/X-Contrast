@@ -34,6 +34,16 @@ test('resolves CSS variables, fallbacks and nested variables', () => {
   ]);
 });
 
+test('reads large text from the font shorthand', () => {
+  const css = `
+.a { color: #777; background: #fff; font: bold 19px/1.4 system-ui, sans-serif; }
+.b { color: #777; background: #fff; font: italic 1.5rem Georgia; }
+.c { color: #777; background: #fff; font: 19px sans-serif; }
+.d { color: #777; background: #fff; font-weight: 700; font: 19px sans-serif; }
+.e { color: #777; background: #fff; font: 700 14px sans-serif; }`;
+  assert.deepEqual(findColorPairs(css).map((p) => p.large), [true, true, false, false, false]);
+});
+
 test('detects large text', () => {
   const css = `.a { color: #000; background: #fff; font-size: 24px; }
 .b { color: #000; background: #fff; font-size: 14pt; font-weight: bold; }

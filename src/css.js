@@ -54,7 +54,16 @@ function readRule({ head, at, body }, css, vars, scss) {
     if (prop === 'color') text = firstColor(value);
     else if (prop === 'background-color' || prop === 'background') background = firstColor(value) ?? background;
     else if (prop === 'font-size') size = toPx(value);
-    else if (prop === 'font-weight') bold = value === 'bold' || value === 'bolder' || Number(value) >= 700;
+    else if (prop === 'font-weight') bold = isBold(value);
+    else if (prop === 'font') {
+      // font: [style] [weight] size[/line-height] family; the shorthand resets the weight.
+      const words = value.split(/\s+/);
+      const at = words.findIndex((w) => toPx(w.split('/')[0]) !== null);
+      if (at >= 0) {
+        size = toPx(words[at].split('/')[0]);
+        bold = words.slice(0, at).some(isBold);
+      }
+    }
   }
   if (!text || !background || head.trimStart().startsWith('\u0000')) return null;
   return {
@@ -74,6 +83,8 @@ function resolveVars(value, vars, scss) {
   }
   return value;
 }
+
+const isBold = (value) => value === 'bold' || value === 'bolder' || Number(value) >= 700;
 
 // px, pt and rem/em (assuming 16px) font sizes; anything else is unknown.
 function toPx(value) {
