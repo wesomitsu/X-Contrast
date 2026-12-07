@@ -106,3 +106,14 @@ test('reads a rule that holds nested rules', () => {
     ['.x', 6, '#aaa', '#fff'],
   ]);
 });
+
+test('checks text on a gradient against its worst stop', () => {
+  const css = `.a { color: #fff; background: linear-gradient(to right, #1d4ed8, #93c5fd 60%, navy); }
+.b { color: #000; background: #fff radial-gradient(circle, rgb(0 0 0 / 50%), white); }
+.c { color: #000; background-color: #fff; background-image: linear-gradient(#000, #fff); }`;
+  assert.deepEqual(findColorPairs(css).map((p) => [p.selector, p.background]), [
+    ['.a', '#93c5fd'],
+    ['.b', 'rgb(0 0 0 / 50%)'],
+    ['.c', '#fff'],
+  ]);
+});

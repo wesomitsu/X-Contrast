@@ -1,4 +1,4 @@
-import { parseColor } from './contrast.js';
+import { blend, contrastRatio, parseColor } from './contrast.js';
 
 const COLOR_TOKEN = /#[\da-f]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)|hwb\([^)]*\)|(?:ok)?(?:lch|lab)\([^)]*\)|\b[a-z]+\b/gi;
 
@@ -52,7 +52,8 @@ function readRule({ head, at, body }, css, vars, scss) {
     const prop = decl.slice(0, i).trim().toLowerCase();
     const value = resolveVars(decl.slice(i + 1).replace(/!important/i, '').trim(), vars, scss);
     if (prop === 'color') text = firstColor(value);
-    else if (prop === 'background-color' || prop === 'background') background = firstColor(value) ?? background;
+    else if (prop === 'background-color') background = firstColor(value) ?? background;
+    else if (prop === 'background') background = (/gradient\(/i.test(value) ? colors(value) : firstColor(value)) ?? background;
     else if (prop === 'font-size') size = toPx(value);
     else if (prop === 'font-weight') bold = isBold(value);
     else if (prop === 'font') {
@@ -65,6 +66,8 @@ function readRule({ head, at, body }, css, vars, scss) {
       }
     }
   }
+  // Text over a gradient has to read on every stop, so check the stop it contrasts least with.
+  if (text && Array.isArray(background)) background = worstStop(text, background);
   if (!text || !background || head.trimStart().startsWith('\u0000')) return null;
   return {
     selector: head.replace('\u0000', '').trim().replace(/\s+/g, ' '),
@@ -94,9 +97,18 @@ function toPx(value) {
   return m[2] === 'px' ? n : m[2] === 'pt' ? (n * 4) / 3 : n * 16;
 }
 
-function firstColor(value) {
-  for (const token of value.replace(/url\([^)]*\)/gi, '').match(COLOR_TOKEN) ?? []) {
-    if (parseColor(token)) return token;
-  }
-  return null;
+function colors(value) {
+  const found = (value.replace(/url\([^)]*\)/gi, '').match(COLOR_TOKEN) ?? []).filter((t) => parseColor(t));
+  return found.length ? found : null;
+}
+
+const firstColor = (value) => colors(value)?.[0] ?? null;
+
+function worstStop(text, stops) {
+  const WHITE = [255, 255, 255];
+  const ratio = (stop) => {
+    const bg = blend(parseColor(stop), WHITE);
+    return contrastRatio(blend(parseColor(text), bg), bg);
+  };
+  return stops.reduce((worst, stop) => (ratio(stop) < ratio(worst) ? stop : worst));
 }
