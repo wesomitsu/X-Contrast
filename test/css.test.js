@@ -117,3 +117,11 @@ test('checks text on a gradient against its worst stop', () => {
     ['.c', '#fff'],
   ]);
 });
+
+test('finds color-mix() colors, with variables inside', () => {
+  const css = `:root { --blue: oklch(62.3% 0.214 259.815); }
+.a { color: color-mix(in oklab, var(--blue) 50%, transparent); background: #fff; }`;
+  assert.deepEqual(findColorPairs(css).map((p) => [p.text, p.background]), [
+    ['color-mix(in oklab, oklch(62.3% 0.214 259.815) 50%, transparent)', '#fff'],
+  ]);
+});

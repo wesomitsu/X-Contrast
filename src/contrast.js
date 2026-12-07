@@ -48,8 +48,13 @@ export function parseColor(input) {
   value = value.replace(/^(hsla?\(\s*[\d.]+)deg\b/, '$1');
   if (Object.hasOwn(NAMED, value)) return NAMED[value];
 
+  // color-mix(in srgb|oklab, A [p%], B [p%]), as Tailwind v4 writes opacity:
+  // color-mix(in oklab, var(--color-blue-500) 50%, transparent).
+  let m = value.match(/^color-mix\(\s*in\s+(srgb|oklab)\s*,(.*)\)$/);
+  if (m) return mixColors(m[1], m[2]);
+
   // oklch(L C H [/ A]) and oklab(L a b [/ A]), as Tailwind v4 and modern design tokens write them.
-  let m = value.match(/^(oklch|oklab)\(\s*([\d.]+%?)\s+(-?[\d.]+%?)\s+(-?[\d.]+(?:%|deg)?)\s*(?:\/\s*([\d.]+%?)\s*)?\)$/);
+  m = value.match(/^(oklch|oklab)\(\s*([\d.]+%?)\s+(-?[\d.]+%?)\s+(-?[\d.]+(?:%|deg)?)\s*(?:\/\s*([\d.]+%?)\s*)?\)$/);
   if (m) {
     const num = (raw, percentOf) => (raw.endsWith('%') ? (parseFloat(raw) / 100) * percentOf : parseFloat(raw));
     const L = num(m[2], 1);
@@ -119,6 +124,63 @@ export function parseColor(input) {
     return alpha < 1 ? [f(0), f(8), f(4), alpha] : [f(0), f(8), f(4)];
   }
   return null;
+}
+
+// Mixes two colors as CSS does: percentages default to 50/50, add up to 100%
+// (a smaller total makes the result see-through), and alpha is premultiplied.
+function mixColors(space, args) {
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '(') depth++;
+    else if (args[i] === ')') depth--;
+    else if (args[i] === ',' && depth === 0) {
+      parts.push(args.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(args.slice(start));
+  if (parts.length !== 2) return null;
+  const items = parts.map((part) => {
+    const t = part.trim();
+    const m = t.match(/^([\d.]+)%\s+(.+)$/) ?? t.match(/^(.+?)\s+([\d.]+)%$/);
+    if (!m) return { color: parseColor(t), p: null };
+    return /^[\d.]+$/.test(m[1]) ? { color: parseColor(m[2]), p: Number(m[1]) / 100 } : { color: parseColor(m[1]), p: Number(m[2]) / 100 };
+  });
+  if (items.some((x) => !x.color || x.p > 1)) return null;
+  let [p1, p2] = items.map((x) => x.p);
+  if (p1 === null && p2 === null) [p1, p2] = [0.5, 0.5];
+  else if (p1 === null) p1 = 1 - p2;
+  else if (p2 === null) p2 = 1 - p1;
+  const sum = p1 + p2;
+  if (!(sum > 0)) return null;
+  const coords = (c) => (space === 'oklab' ? rgbToOklab(c) : c.slice(0, 3));
+  const [a1, a2] = items.map((x) => x.color[3] ?? 1);
+  const [w1, w2] = [(a1 * p1) / sum, (a2 * p2) / sum];
+  const alpha = w1 + w2;
+  if (!alpha) return [0, 0, 0, 0];
+  const [c1, c2] = items.map((x) => coords(x.color));
+  const mixed = c1.map((v, i) => (v * w1 + c2[i] * w2) / alpha);
+  const rgb = space === 'oklab' ? oklabToRgb(...mixed) : mixed.map(Math.round);
+  const a = alpha * Math.min(1, sum);
+  return a < 1 ? [...rgb, a] : rgb;
+}
+
+// sRGB (0-255) to OKLab.
+function rgbToOklab(rgb) {
+  const [r, g, b] = rgb.slice(0, 3).map((c) => {
+    const v = c / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ];
 }
 
 // OKLab to sRGB (0-255); colors outside sRGB are clipped to it.

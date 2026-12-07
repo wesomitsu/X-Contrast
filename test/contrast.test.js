@@ -77,3 +77,15 @@ test('parses hwb()', () => {
   assert.deepEqual(parseColor('hwb(0 100% 0% / 50%)'), [255, 255, 255, 0.5]);
   for (const v of ['hwb(0 0 0)', 'hwb(400 0% 0%)', 'hwb(0 120% 0%)', 'hwb(0, 0%, 0%)']) assert.equal(parseColor(v), null, v);
 });
+
+test('parses color-mix() in srgb and oklab', () => {
+  assert.deepEqual(parseColor('color-mix(in srgb, red, blue)'), [128, 0, 128]);
+  assert.deepEqual(parseColor('color-mix(in srgb, 40% red, blue)'), [102, 0, 153]);
+  assert.deepEqual(parseColor('color-mix(in srgb, #fff 25%, black)'), [64, 64, 64]);
+  assert.deepEqual(parseColor('color-mix(in oklab, white, black)'), [99, 99, 99]);
+  // Tailwind v4's bg-blue-500/50
+  assert.deepEqual(parseColor('color-mix(in oklab, oklch(62.3% 0.214 259.815) 50%, transparent)'), [43, 127, 255, 0.5]);
+  // Percentages under 100% in total make the result see-through.
+  assert.deepEqual(parseColor('color-mix(in srgb, red 30%, blue 30%)'), [128, 0, 128, 0.6]);
+  for (const v of ['color-mix(in hsl, red, blue)', 'color-mix(in srgb, red 0%, blue 0%)', 'color-mix(in srgb, red)', 'color-mix(in srgb, red, nope)']) assert.equal(parseColor(v), null, v);
+});
