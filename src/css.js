@@ -3,16 +3,18 @@ import { blend, contrastRatio, parseColor } from './contrast.js';
 const COLOR_TOKEN = /color-mix\((?:[^()]|\([^()]*\))*\)|#[\da-f]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)|hwb\([^)]*\)|(?:ok)?(?:lch|lab)\([^)]*\)|\b[a-z]+\b/gi;
 
 // Finds rules that set both a text color and a background color, and
-// returns { selector, line, text, background } for each one.
-export function findColorPairs(css) {
+// returns { selector, line, text, background } for each one. `shared` is CSS
+// whose variables (design tokens kept in another file) count as defined first.
+export function findColorPairs(css, shared = '') {
   // A rule right after /* x-contrast-ignore */ is skipped.
   const marked = css.replace(/\/\*\s*x-contrast-ignore\s*\*\/\s*/g, (c) => c.replace(/[^\n]/g, ' ') + '\u0000');
   let clean = marked.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '));
+  const defs = shared.replace(/\/\*[\s\S]*?\*\//g, '') + '\n' + clean;
   const vars = new Map();
-  for (const m of clean.matchAll(/(--[\w-]+)\s*:\s*([^;{}]+)/g)) vars.set(m[1], m[2].trim());
+  for (const m of defs.matchAll(/(--[\w-]+)\s*:\s*([^;{}]+)/g)) vars.set(m[1], m[2].trim());
   // SCSS ($brand: #1d4ed8;) and Less (@brand: #1d4ed8;) variables, each with the last value set in the file.
   const scss = new Map();
-  for (const m of clean.matchAll(/([$@][\w-]+)\s*:\s*([^;{}]+)/g)) scss.set(m[1], m[2].replace(/!default/i, '').trim());
+  for (const m of defs.matchAll(/([$@][\w-]+)\s*:\s*([^;{}]+)/g)) scss.set(m[1], m[2].replace(/!default/i, '').trim());
   // Blank the declarations so they don't read as part of the next selector.
   clean = clean.replace(/[$@][\w-]+\s*:[^;{}]*;/g, (d) => d.replace(/[^\n]/g, ' '));
   const pairs = [];

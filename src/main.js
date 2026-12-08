@@ -28,10 +28,13 @@ export async function run({ env = process.env, client } = {}) {
   const files = (await gh.changedFiles(pr.number)).filter(
     (f) => isCheckable(f.filename) && f.status !== 'removed' && wanted(f.filename),
   );
+  // `variables`: files whose variables every checked file can use, e.g. "src/tokens.css".
+  let shared = '';
+  for (const name of list('variables')) shared += extractCss(name, await gh.fileContent(name, pr.head.sha)) + '\n';
   const results = [];
   for (const file of files) {
     const css = extractCss(file.filename, await gh.fileContent(file.filename, pr.head.sha));
-    results.push(...checkPairs(findColorPairs(css), level).map((r) => ({ file: file.filename, ...r })));
+    results.push(...checkPairs(findColorPairs(css, shared), level).map((r) => ({ file: file.filename, ...r })));
   }
 
   const report = formatReport(results, level);
