@@ -102,3 +102,20 @@ test('formats a line annotation for failures', () => {
   const line = annotation({ file: 'a,b.css', line: 4, selector: '.x', text: '#777', background: '#fff', ratio: 4.48, suggestion: '#767676' }, 'AA');
   assert.equal(line, '::error file=a%2Cb.css,line=4,title=Contrast below WCAG AA::.x: #777 on #fff is 4.48:1. Try #767676.');
 });
+
+test('variables files define tokens for every checked file', async () => {
+  const { env, client, comments } = setup({
+    'a.css': '.x { color: var(--muted); background: $paper; }',
+  });
+  const read = client.fileContent;
+  client.fileContent = async (path, ref) =>
+    path === 'tokens/colors.css' ? ':root { /* --muted: #000; */ --muted: #777; }' : path === 'tokens/_vars.scss' ? '$paper: #fff;' : read(path, ref);
+  process.env.INPUT_VARIABLES = 'tokens/colors.css, tokens/_vars.scss';
+  try {
+    assert.equal(await run({ env, client }), 1);
+    assert.match(comments[0].body, /`#777` on `#fff` \| 4\.48:1/);
+    assert.match(comments[0].body, /`a\.css:1`/);
+  } finally {
+    delete process.env.INPUT_VARIABLES;
+  }
+});

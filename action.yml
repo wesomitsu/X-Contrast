@@ -16,6 +16,9 @@ inputs:
   exclude:
     description: Skip files under these folders, even inside paths (comma or newline separated)
     default: ''
+  variables:
+    description: Files whose CSS, SCSS or Less variables every checked file can use, like a tokens file (comma or newline separated)
+    default: ''
   comment:
     description: Post (or update) a comment on the PR
     default: 'true'
