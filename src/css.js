@@ -33,8 +33,11 @@ export function findColorPairs(css, shared = '') {
       const block = stack.pop();
       if (block) {
         block.body += clean.slice(last, i);
-        const pair = readRule(block, clean, vars, scss);
+        const pair = readRule(block, clean, vars, scss, 'light');
         if (pair) pairs.push(pair);
+        // light-dark(a, b) gives each color scheme its own colors, so check the dark one too.
+        const dark = pair?.schemes && readRule(block, clean, vars, scss, 'dark');
+        if (dark) pairs.push({ ...dark, selector: `${dark.selector} (dark)` });
       }
       last = i + 1;
     }
@@ -43,7 +46,8 @@ export function findColorPairs(css, shared = '') {
   return pairs.sort((a, b) => a.line - b.line);
 }
 
-function readRule({ head, at, body }, css, vars, scss) {
+function readRule({ head, at, body }, css, vars, scss, scheme) {
+  let schemes = false;
   let text = null;
   let background = null;
   let size = null;
@@ -52,7 +56,11 @@ function readRule({ head, at, body }, css, vars, scss) {
     const i = decl.indexOf(':');
     if (i < 0) continue;
     const prop = decl.slice(0, i).trim().toLowerCase();
-    const value = resolveVars(decl.slice(i + 1).replace(/!important/i, '').trim(), vars, scss);
+    let value = resolveVars(decl.slice(i + 1).replace(/!important/i, '').trim(), vars, scss);
+    if (/light-dark\(/i.test(value) && /^(color|background(-color)?)$/.test(prop)) {
+      schemes = true;
+      value = pickScheme(value, scheme);
+    }
     if (prop === 'color') text = firstColor(value);
     else if (prop === 'background-color') background = firstColor(value) ?? background;
     else if (prop === 'background') background = (/gradient\(/i.test(value) ? colors(value) : firstColor(value)) ?? background;
@@ -71,13 +79,34 @@ function readRule({ head, at, body }, css, vars, scss) {
   // Text over a gradient has to read on every stop, so check the stop it contrasts least with.
   if (text && Array.isArray(background)) background = worstStop(text, background);
   if (!text || !background || head.trimStart().startsWith('\u0000')) return null;
-  return {
+  const pair = {
     selector: head.replace('\u0000', '').trim().replace(/\s+/g, ' '),
     line: css.slice(0, at + head.length - head.trimStart().length).split('\n').length,
     text,
     background,
     large: size !== null && (size >= 24 || (size >= 18.66 && bold)),
   };
+  if (schemes) Object.defineProperty(pair, 'schemes', { value: true });
+  return pair;
+}
+
+// Replaces each light-dark(a, b) with a (light) or b (dark).
+function pickScheme(value, scheme) {
+  for (let at; (at = value.search(/light-dark\(/i)) >= 0; ) {
+    const open = at + 'light-dark('.length;
+    let depth = 0;
+    let comma = -1;
+    let end = -1;
+    for (let i = open; i < value.length && end < 0; i++) {
+      if (value[i] === '(') depth++;
+      else if (value[i] === ')') depth ? depth-- : (end = i);
+      else if (value[i] === ',' && !depth && comma < 0) comma = i;
+    }
+    if (end < 0 || comma < 0) return value.slice(0, at);
+    const chosen = scheme === 'dark' ? value.slice(comma + 1, end) : value.slice(open, comma);
+    value = value.slice(0, at) + chosen.trim() + value.slice(end + 1);
+  }
+  return value;
 }
 
 // Replaces var(--name), var(--name, fallback), SCSS $name and Less @name with their values (a few levels deep).

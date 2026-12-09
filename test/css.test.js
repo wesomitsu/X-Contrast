@@ -125,3 +125,17 @@ test('finds color-mix() colors, with variables inside', () => {
     ['color-mix(in oklab, oklch(62.3% 0.214 259.815) 50%, transparent)', '#fff'],
   ]);
 });
+
+test('checks both color schemes of light-dark()', () => {
+  const css = `:root { --fg: light-dark(#333, rgb(200 200 200)); }
+.a { color: var(--fg); background: light-dark(#fff, #111); }
+.b { color: light-dark(#000, #fff); background: #777; }
+.c { color: #000; background: #fff; }`;
+  assert.deepEqual(findColorPairs(css).map((p) => [p.selector, p.text, p.background]), [
+    ['.a', '#333', '#fff'],
+    ['.a (dark)', 'rgb(200 200 200)', '#111'],
+    ['.b', '#000', '#777'],
+    ['.b (dark)', '#fff', '#777'],
+    ['.c', '#000', '#fff'],
+  ]);
+});
