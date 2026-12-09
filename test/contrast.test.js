@@ -89,3 +89,14 @@ test('parses color-mix() in srgb and oklab', () => {
   assert.deepEqual(parseColor('color-mix(in srgb, red 30%, blue 30%)'), [128, 0, 128, 0.6]);
   for (const v of ['color-mix(in hsl, red, blue)', 'color-mix(in srgb, red 0%, blue 0%)', 'color-mix(in srgb, red)', 'color-mix(in srgb, red, nope)']) assert.equal(parseColor(v), null, v);
 });
+
+test('parses color() in srgb, srgb-linear and display-p3', () => {
+  assert.deepEqual(parseColor('color(srgb 1 0.5 0)'), [255, 128, 0]);
+  assert.deepEqual(parseColor('color(srgb 100% 0% 0% / 50%)'), [255, 0, 0, 0.5]);
+  assert.deepEqual(parseColor('color(srgb-linear 0.216 0.216 0.216)'), [128, 128, 128]);
+  assert.deepEqual(parseColor('color(display-p3 0.5 0.5 0.5)'), [128, 128, 128]);
+  assert.deepEqual(parseColor('color(display-p3 1 0 0)'), [255, 0, 0]);
+  assert.deepEqual(parseColor('color(display-p3 0.2 0.4 0.8)'), [27, 104, 211]);
+  assert.equal(parseColor('color(rec2020 1 0 0)'), null);
+  assert.equal(parseColor('color(srgb 2 0 0)'), null);
+});

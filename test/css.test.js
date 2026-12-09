@@ -139,3 +139,8 @@ test('checks both color schemes of light-dark()', () => {
     ['.c', '#000', '#fff'],
   ]);
 });
+
+test('finds color() colors in rules', () => {
+  const pairs = findColorPairs('.a { color: color(display-p3 0.1 0.2 0.5); background: color(srgb 1 1 1); }');
+  assert.deepEqual([pairs[0].text, pairs[0].background], ['color(display-p3 0.1 0.2 0.5)', 'color(srgb 1 1 1)']);
+});
