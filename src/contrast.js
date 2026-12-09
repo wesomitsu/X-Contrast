@@ -36,7 +36,7 @@ const NAMED = Object.fromEntries(
 );
 NAMED.transparent = [0, 0, 0, 0];
 
-// Returns [r, g, b] or [r, g, b, a] for #rgb(a), #rrggbb(aa), rgb(a)(), hsl(a)() (comma or space separated), hwb(), oklch(), oklab(), lab(), lch(),
+// Returns [r, g, b] or [r, g, b, a] for #rgb(a), #rrggbb(aa), rgb(a)(), hsl(a)() (comma or space separated), hwb(), oklch(), oklab(), lab(), lch(), color(srgb|srgb-linear|display-p3 ...),
 // a named color or transparent; null otherwise.
 export function parseColor(input) {
   let value = String(input).trim().toLowerCase();
@@ -80,6 +80,24 @@ export function parseColor(input) {
     const alpha = parseAlpha(m[5]);
     if (L > 100 || alpha === null) return null;
     const rgb = labToRgb(L, x, y);
+    return alpha < 1 ? [...rgb, alpha] : rgb;
+  }
+
+  // color(srgb | srgb-linear | display-p3 R G B [/ A]), channels 0-1 or percentages.
+  m = value.match(/^color\(\s*(srgb|srgb-linear|display-p3)\s+([\d.]+%?)\s+([\d.]+%?)\s+([\d.]+%?)\s*(?:\/\s*([\d.]+%?)\s*)?\)$/);
+  if (m) {
+    const c = m.slice(2, 5).map((raw) => (raw.endsWith('%') ? parseFloat(raw) / 100 : parseFloat(raw)));
+    const alpha = parseAlpha(m[5]);
+    if (c.some((v) => v > 1) || alpha === null) return null;
+    const lin = m[1] === 'srgb-linear' ? c : c.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    const [r, g, b] = lin;
+    const rgb = m[1] === 'srgb'
+      ? c.map((v) => Math.round(v * 255))
+      : linearToRgb(m[1] === 'srgb-linear' ? lin : [
+        1.2249401762805598 * r - 0.22494017628055996 * g,
+        -0.04205695470968816 * r + 1.0420569547096881 * g,
+        -0.019637554590334432 * r - 0.07863604555063188 * g + 1.0982736001409663 * b,
+      ]);
     return alpha < 1 ? [...rgb, alpha] : rgb;
   }
 
