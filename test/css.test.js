@@ -144,3 +144,15 @@ test('finds color() colors in rules', () => {
   const pairs = findColorPairs('.a { color: color(display-p3 0.1 0.2 0.5); background: color(srgb 1 1 1); }');
   assert.deepEqual([pairs[0].text, pairs[0].background], ['color(display-p3 0.1 0.2 0.5)', 'color(srgb 1 1 1)']);
 });
+
+test('uses -webkit-text-fill-color as the text color', () => {
+  const css = `.a { color: #000; -webkit-text-fill-color: #999; background: #fff; }
+.b { color: #777; -webkit-text-fill-color: currentColor; background: #fff; }`;
+  assert.deepEqual(findColorPairs(css).map((p) => [p.selector, p.text]), [['.a', '#999'], ['.b', '#777']]);
+});
+
+test('skips gradient text made with background-clip: text', () => {
+  const css = `.title { background: linear-gradient(#f00, #00f); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.b { color: #777; background: #fff; background-clip: padding-box; }`;
+  assert.deepEqual(findColorPairs(css).map((p) => p.selector), ['.b']);
+});
