@@ -52,6 +52,8 @@ function readRule({ head, at, body }, css, vars, scss, scheme) {
   let background = null;
   let size = null;
   let bold = false;
+  let fill = null;
+  let clipText = false;
   for (const decl of body.split(';')) {
     const i = decl.indexOf(':');
     if (i < 0) continue;
@@ -62,6 +64,10 @@ function readRule({ head, at, body }, css, vars, scss, scheme) {
       value = pickScheme(value, scheme);
     }
     if (prop === 'color') text = firstColor(value);
+    // Painted text color in WebKit and Blink (and Firefox), winning over color.
+    else if (prop === '-webkit-text-fill-color') fill = /^currentcolor$/i.test(value) ? null : firstColor(value);
+    // With background-clip: text the background paints the letters, it is not behind them.
+    else if (/^(-webkit-)?background-clip$/.test(prop)) clipText = /\btext\b/i.test(value);
     else if (prop === 'background-color') background = firstColor(value) ?? background;
     else if (prop === 'background') background = (/gradient\(/i.test(value) ? colors(value) : firstColor(value)) ?? background;
     else if (prop === 'font-size') size = toPx(value);
@@ -76,6 +82,8 @@ function readRule({ head, at, body }, css, vars, scss, scheme) {
       }
     }
   }
+  if (clipText) return null;
+  if (fill) text = fill;
   // Text over a gradient has to read on every stop, so check the stop it contrasts least with.
   if (text && Array.isArray(background)) background = worstStop(text, background);
   if (!text || !background || head.trimStart().startsWith('\u0000')) return null;
