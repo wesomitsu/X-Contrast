@@ -9,9 +9,16 @@ export function findColorPairs(css, shared = '') {
   // A rule right after /* x-contrast-ignore */ is skipped.
   const marked = css.replace(/\/\*\s*x-contrast-ignore\s*\*\/\s*/g, (c) => c.replace(/[^\n]/g, ' ') + '\u0000');
   let clean = marked.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '));
-  const defs = shared.replace(/\/\*[\s\S]*?\*\//g, '') + '\n' + clean;
+  const sharedClean = shared.replace(/\/\*[\s\S]*?\*\//g, '') + '\n';
+  const defs = sharedClean + clean;
+  // Variables redefined for a dark theme (@media (prefers-color-scheme: dark), .dark,
+  // [data-theme="dark"]) are kept apart, so each theme is checked with its own values.
+  const dark = darkRanges(defs);
+  const inDark = (at) => dark.some(([from, to]) => at > from && at <= to);
   const vars = new Map();
-  for (const m of defs.matchAll(/(--[\w-]+)\s*:\s*([^;{}]+)/g)) vars.set(m[1], m[2].trim());
+  const darkOnly = new Map();
+  for (const m of defs.matchAll(/(--[\w-]+)\s*:\s*([^;{}]+)/g)) (inDark(m.index) ? darkOnly : vars).set(m[1], m[2].trim());
+  const darkVars = new Map([...vars, ...darkOnly]);
   // SCSS ($brand: #1d4ed8;) and Less (@brand: #1d4ed8;) variables, each with the last value set in the file.
   const scss = new Map();
   for (const m of defs.matchAll(/([$@][\w-]+)\s*:\s*([^;{}]+)/g)) scss.set(m[1], m[2].replace(/!default/i, '').trim());
@@ -33,11 +40,19 @@ export function findColorPairs(css, shared = '') {
       const block = stack.pop();
       if (block) {
         block.body += clean.slice(last, i);
+        if (inDark(sharedClean.length + i)) {
+          const pair = readRule(block, clean, darkVars, scss, 'dark');
+          if (pair) pairs.push(pair);
+          last = i + 1;
+          continue;
+        }
         const pair = readRule(block, clean, vars, scss, 'light');
         if (pair) pairs.push(pair);
-        // light-dark(a, b) gives each color scheme its own colors, so check the dark one too.
-        const dark = pair?.schemes && readRule(block, clean, vars, scss, 'dark');
-        if (dark) pairs.push({ ...dark, selector: `${dark.selector} (dark)` });
+        // light-dark(a, b) and dark-theme variables give the dark scheme its own colors, so check it too.
+        const night = pair && (pair.schemes || darkOnly.size) && readRule(block, clean, darkVars, scss, 'dark');
+        if (night && (pair.schemes || night.text !== pair.text || night.background !== pair.background)) {
+          pairs.push({ ...night, selector: `${night.selector} (dark)` });
+        }
       }
       last = i + 1;
     }
@@ -96,6 +111,26 @@ function readRule({ head, at, body }, css, vars, scss, scheme) {
   };
   if (schemes) Object.defineProperty(pair, 'schemes', { value: true });
   return pair;
+}
+
+const DARK = /prefers-color-scheme\s*:\s*dark|\.dark\b|\[data-(?:theme|mode|color-scheme)\s*=\s*["']?dark\b/i;
+
+// [open, close] offsets of the blocks whose selector or @media query is a dark theme.
+function darkRanges(css) {
+  const ranges = [];
+  const open = [];
+  let last = 0;
+  for (let i = 0; i < css.length; i++) {
+    if (css[i] === '{') {
+      open.push({ at: i, dark: DARK.test(css.slice(last, i).split(/[;}]/).pop()) });
+      last = i + 1;
+    } else if (css[i] === '}') {
+      const block = open.pop();
+      if (block?.dark) ranges.push([block.at, i]);
+      last = i + 1;
+    } else if (css[i] === ';') last = i + 1;
+  }
+  return ranges;
 }
 
 // Replaces each light-dark(a, b) with a (light) or b (dark).

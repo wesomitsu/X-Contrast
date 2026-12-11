@@ -156,3 +156,25 @@ test('skips gradient text made with background-clip: text', () => {
 .b { color: #777; background: #fff; background-clip: padding-box; }`;
   assert.deepEqual(findColorPairs(css).map((p) => p.selector), ['.b']);
 });
+
+test('checks variables redefined for a dark theme as their own pair', () => {
+  const css = `:root { --fg: #333; --bg: #fff; }
+@media (prefers-color-scheme: dark) { :root { --fg: #555; --bg: #111; } }
+.a { color: var(--fg); background: var(--bg); }
+.b { color: #000; background: #fff; }
+[data-theme="dark"] .c { color: var(--fg); background: var(--bg); }`;
+  assert.deepEqual(findColorPairs(css).map((p) => [p.selector, p.text, p.background]), [
+    ['.a', '#333', '#fff'],
+    ['.a (dark)', '#555', '#111'],
+    ['.b', '#000', '#fff'],
+    ['[data-theme="dark"] .c', '#555', '#111'],
+  ]);
+});
+
+test('reads dark-theme variables from a shared tokens file', () => {
+  const shared = `:root { --fg: #333; } .dark { --fg: #444; }`;
+  assert.deepEqual(findColorPairs('.a { color: var(--fg); background: #fff; }', shared).map((p) => [p.selector, p.text]), [
+    ['.a', '#333'],
+    ['.a (dark)', '#444'],
+  ]);
+});
