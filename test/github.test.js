@@ -52,5 +52,5 @@ test('updates its own comment instead of adding another', async () => {
 
 test('throws on API errors', async () => {
   const { fetch } = fakeFetch({});
-  await assert.rejects(createClient({ token: 't', repo: 'o/r', fetch }).changedFiles(7), /failed with 404/);
+  await assert.rejects(createClient({ token: 't', repo: 'o/r', fetch }).changedFiles(7), (err) => /failed with 404/.test(err.message) && err.status === 404);
 });

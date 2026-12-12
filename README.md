@@ -74,8 +74,10 @@ The same table is added to the run's summary page, and each failing rule is flag
 - Gradient text (`background-clip: text`) is skipped, since its background paints the letters rather than sitting behind them
 - Large text: `font-size` of 24px+, or 18.66px+ with bold, in the same rule, from `font-size`/`font-weight` or the `font` shorthand (px, pt, rem/em at 16px)
 
-On pull requests from forks, the default token can't write comments. Set
-`comment: 'false'` there and read the results in the job log instead.
+On pull requests from forks, the default token can't write comments. The
+action then skips the comment with a warning and the results stay in the job
+summary, the log and the line annotations (set `comment: 'false'` to skip it
+quietly).
 
 ## Skipping a rule
 

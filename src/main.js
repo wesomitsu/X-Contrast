@@ -40,7 +40,16 @@ export async function run({ env = process.env, client } = {}) {
   const report = formatReport(results, level);
   console.log(report);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${report}\n`);
-  if (input('comment', 'true') === 'true') await gh.upsertComment(pr.number, report);
+  if (input('comment', 'true') === 'true') {
+    try {
+      await gh.upsertComment(pr.number, report);
+    } catch (err) {
+      // On pull requests from forks the default token is read-only; the summary,
+      // log and annotations still carry the results, so don't fail the job over it.
+      if (err.status !== 403) throw err;
+      console.log(`::warning::Couldn't post the PR comment (the token can't write to this PR, as on pull requests from forks). The results are in the job summary.`);
+    }
+  }
 
   for (const r of results.filter((x) => !x.pass)) console.log(annotation(r, level));
   const failing = results.filter((r) => !r.pass).length;
