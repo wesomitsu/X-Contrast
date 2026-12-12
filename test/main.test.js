@@ -119,3 +119,15 @@ test('variables files define tokens for every checked file', async () => {
     delete process.env.INPUT_VARIABLES;
   }
 });
+
+test('a read-only token (fork PR) skips the comment but still reports', async () => {
+  const { env, client } = setup({ 'a.css': '.x { color: #777; background: #fff; }' });
+  client.upsertComment = async () => {
+    throw Object.assign(new Error('GitHub API POST /issues/3/comments failed with 403'), { status: 403 });
+  };
+  assert.equal(await run({ env, client }), 1);
+  client.upsertComment = async () => {
+    throw Object.assign(new Error('GitHub API POST /issues/3/comments failed with 500'), { status: 500 });
+  };
+  await assert.rejects(run({ env, client }), /failed with 500/);
+});

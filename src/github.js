@@ -14,7 +14,7 @@ export function createClient({ token, repo, fetch = globalThis.fetch, api = 'htt
       },
       body: body ? JSON.stringify(body) : undefined,
     });
-    if (!res.ok) throw new Error(`GitHub API ${method} ${path} failed with ${res.status}`);
+    if (!res.ok) throw Object.assign(new Error(`GitHub API ${method} ${path} failed with ${res.status}`), { status: res.status });
     return accept.endsWith('raw') ? res.text() : res.json();
   }
 
