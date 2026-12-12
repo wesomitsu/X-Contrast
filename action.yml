@@ -31,5 +31,5 @@ outputs:
   failures:
     description: Number of pairs that missed the level
 runs:
-  using: node20
+  using: node24
   main: src/main.js
