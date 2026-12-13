@@ -100,3 +100,11 @@ test('parses color() in srgb, srgb-linear and display-p3', () => {
   assert.equal(parseColor('color(rec2020 1 0 0)'), null);
   assert.equal(parseColor('color(srgb 2 0 0)'), null);
 });
+
+test('parses SCSS and Less rgba(color, alpha)', () => {
+  assert.deepEqual(parseColor('rgba(#1d4ed8, 0.5)'), [29, 78, 216, 0.5]);
+  assert.deepEqual(parseColor('rgba(navy, 50%)'), [0, 0, 128, 0.5]);
+  assert.deepEqual(parseColor('rgb(#fff, 1)'), [255, 255, 255]);
+  assert.deepEqual(parseColor('rgba(#00000080, 0.5)'), [0, 0, 0, 0.25098039215686274]);
+  for (const v of ['rgba(#fff, 2)', 'rgba(nope, 0.5)']) assert.equal(parseColor(v), null, v);
+});
