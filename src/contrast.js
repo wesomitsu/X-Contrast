@@ -48,6 +48,16 @@ export function parseColor(input) {
   value = value.replace(/^(hsla?\(\s*[\d.]+)deg\b/, '$1');
   if (Object.hasOwn(NAMED, value)) return NAMED[value];
 
+  // SCSS and Less rgba(color, alpha), like rgba($brand, 0.5) once the variable is read: rgba(#1d4ed8, 0.5).
+  const sass = value.match(/^rgba?\(\s*(#[\da-f]{3,8}|[a-z]+)\s*,\s*([\d.]+%?)\s*\)$/);
+  if (sass) {
+    const base = parseColor(sass[1]);
+    const alpha = parseAlpha(sass[2]);
+    if (!base || alpha === null) return null;
+    const a = (base[3] ?? 1) * alpha;
+    return a < 1 ? [...base.slice(0, 3), a] : base.slice(0, 3);
+  }
+
   // color-mix(in srgb|oklab, A [p%], B [p%]), as Tailwind v4 writes opacity:
   // color-mix(in oklab, var(--color-blue-500) 50%, transparent).
   let m = value.match(/^color-mix\(\s*in\s+(srgb|oklab)\s*,(.*)\)$/);

@@ -178,3 +178,8 @@ test('reads dark-theme variables from a shared tokens file', () => {
     ['.a (dark)', '#444'],
   ]);
 });
+
+test('reads SCSS rgba($color, alpha)', () => {
+  const [pair] = findColorPairs('$ink: #111827;\n.a { color: rgba($ink, .6); background: #fff; }');
+  assert.equal(pair.text, 'rgba(#111827, .6)');
+});
