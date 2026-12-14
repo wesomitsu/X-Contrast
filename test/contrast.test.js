@@ -75,7 +75,7 @@ test('parses hwb()', () => {
   assert.deepEqual(parseColor('hwb(240 20% 20%)'), [51, 51, 204]);
   assert.deepEqual(parseColor('hwb(0 60% 60%)'), [128, 128, 128]);
   assert.deepEqual(parseColor('hwb(0 100% 0% / 50%)'), [255, 255, 255, 0.5]);
-  for (const v of ['hwb(0 0 0)', 'hwb(400 0% 0%)', 'hwb(0 120% 0%)', 'hwb(0, 0%, 0%)']) assert.equal(parseColor(v), null, v);
+  for (const v of ['hwb(0 0 0)', 'hwb(0 120% 0%)', 'hwb(0, 0%, 0%)']) assert.equal(parseColor(v), null, v);
 });
 
 test('parses color-mix() in srgb and oklab', () => {
@@ -107,4 +107,15 @@ test('parses SCSS and Less rgba(color, alpha)', () => {
   assert.deepEqual(parseColor('rgb(#fff, 1)'), [255, 255, 255]);
   assert.deepEqual(parseColor('rgba(#00000080, 0.5)'), [0, 0, 0, 0.25098039215686274]);
   for (const v of ['rgba(#fff, 2)', 'rgba(nope, 0.5)']) assert.equal(parseColor(v), null, v);
+});
+
+test('hues in turn, rad and grad, and outside 0-360', () => {
+  const red = parseColor('hsl(0 100% 50%)');
+  for (const v of ['hsl(1turn 100% 50%)', 'hsl(360deg, 100%, 50%)', 'hsl(-360 100% 50%)', 'hsl(400grad 100% 50%)']) assert.deepEqual(parseColor(v), red, v);
+  assert.deepEqual(parseColor('hsl(-120 100% 50%)'), parseColor('hsl(240 100% 50%)'));
+  assert.deepEqual(parseColor('hwb(0.5turn 0% 0%)'), [0, 255, 255]);
+  assert.deepEqual(parseColor('hwb(400 0% 0%)'), parseColor('hwb(40 0% 0%)'));
+  assert.deepEqual(parseColor('oklch(62.8% 0.2577 0.5turn)'), parseColor('oklch(62.8% 0.2577 180)'));
+  assert.deepEqual(parseColor('lch(50% 60 -90deg)'), parseColor('lch(50% 60 270)'));
+  assert.deepEqual(parseColor(`lch(50% 60 ${Math.PI}rad)`), parseColor('lch(50% 60 180)'));
 });
