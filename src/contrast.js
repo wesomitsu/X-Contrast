@@ -45,7 +45,8 @@ export function parseColor(input) {
     const list = parts.split(/\s+/);
     return list.length === 3 ? `${fn}(${[...list, ...(alpha ? [alpha] : [])].join(', ')})` : all;
   });
-  value = value.replace(/^(hsla?\(\s*[\d.]+)deg\b/, '$1');
+  // Hues in any unit (deg, turn, rad, grad) and outside 0-360, like hsl(-30 80% 40%) or hwb(0.5turn 10% 20%).
+  value = value.replace(/^(hsla?\(|hwb\()\s*(-?[\d.]+)(deg|turn|rad|grad)?\b/, (all, fn, n, unit) => `${fn}${hueDegrees(n, unit)}`);
   if (Object.hasOwn(NAMED, value)) return NAMED[value];
 
   // SCSS and Less rgba(color, alpha), like rgba($brand, 0.5) once the variable is read: rgba(#1d4ed8, 0.5).
@@ -64,14 +65,14 @@ export function parseColor(input) {
   if (m) return mixColors(m[1], m[2]);
 
   // oklch(L C H [/ A]) and oklab(L a b [/ A]), as Tailwind v4 and modern design tokens write them.
-  m = value.match(/^(oklch|oklab)\(\s*([\d.]+%?)\s+(-?[\d.]+%?)\s+(-?[\d.]+(?:%|deg)?)\s*(?:\/\s*([\d.]+%?)\s*)?\)$/);
+  m = value.match(/^(oklch|oklab)\(\s*([\d.]+%?)\s+(-?[\d.]+%?)\s+(-?[\d.]+(?:%|deg|turn|rad|grad)?)\s*(?:\/\s*([\d.]+%?)\s*)?\)$/);
   if (m) {
     const num = (raw, percentOf) => (raw.endsWith('%') ? (parseFloat(raw) / 100) * percentOf : parseFloat(raw));
     const L = num(m[2], 1);
     let x = num(m[3], 0.4);
     let y = m[1] === 'oklab' ? num(m[4], 0.4) : null;
     if (m[1] === 'oklch' && m[4].endsWith('%')) return null;
-    if (m[1] === 'oklch') [x, y] = [x * Math.cos((parseFloat(m[4]) * Math.PI) / 180), x * Math.sin((parseFloat(m[4]) * Math.PI) / 180)];
+    if (m[1] === 'oklch') [x, y] = polar(x, m[4]);
     const alpha = parseAlpha(m[5]);
     if (L > 1 || alpha === null) return null;
     const rgb = oklabToRgb(L, x, y);
@@ -79,14 +80,14 @@ export function parseColor(input) {
   }
 
   // lab(L a b [/ A]) and lch(L C H [/ A]): CIE Lab, as design tools export it.
-  m = value.match(/^(lab|lch)\(\s*([\d.]+%?)\s+(-?[\d.]+%?)\s+(-?[\d.]+(?:%|deg)?)\s*(?:\/\s*([\d.]+%?)\s*)?\)$/);
+  m = value.match(/^(lab|lch)\(\s*([\d.]+%?)\s+(-?[\d.]+%?)\s+(-?[\d.]+(?:%|deg|turn|rad|grad)?)\s*(?:\/\s*([\d.]+%?)\s*)?\)$/);
   if (m) {
     const num = (raw, percentOf) => (raw.endsWith('%') ? (parseFloat(raw) / 100) * percentOf : parseFloat(raw));
     const L = num(m[2], 100);
     let x = num(m[3], m[1] === 'lab' ? 125 : 150);
     let y = m[1] === 'lab' ? num(m[4], 125) : null;
     if (m[1] === 'lch' && m[4].endsWith('%')) return null;
-    if (m[1] === 'lch') [x, y] = [x * Math.cos((parseFloat(m[4]) * Math.PI) / 180), x * Math.sin((parseFloat(m[4]) * Math.PI) / 180)];
+    if (m[1] === 'lch') [x, y] = polar(x, m[4]);
     const alpha = parseAlpha(m[5]);
     if (L > 100 || alpha === null) return null;
     const rgb = labToRgb(L, x, y);
@@ -128,7 +129,7 @@ export function parseColor(input) {
   if (m) {
     const [h, s, l] = m.slice(1, 4).map(Number);
     const alpha = parseAlpha(m[4]);
-    if (h > 360 || s > 100 || l > 100 || alpha === null) return null;
+    if (s > 100 || l > 100 || alpha === null) return null;
     const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
     const f = (n) => {
       const k = (n + h / 30) % 12;
@@ -142,7 +143,7 @@ export function parseColor(input) {
     const h = Number(m[1]);
     let [w, b] = [Number(m[2]) / 100, Number(m[3]) / 100];
     const alpha = parseAlpha(m[4]);
-    if (h > 360 || w > 1 || b > 1 || alpha === null) return null;
+    if (w > 1 || b > 1 || alpha === null) return null;
     if (w + b > 1) [w, b] = [w / (w + b), b / (w + b)];
     const f = (n) => {
       const k = (n + h / 30) % 12;
@@ -152,6 +153,19 @@ export function parseColor(input) {
     return alpha < 1 ? [f(0), f(8), f(4), alpha] : [f(0), f(8), f(4)];
   }
   return null;
+}
+
+// A CSS hue in degrees, wrapped into 0-360.
+function hueDegrees(n, unit) {
+  const deg = parseFloat(n) * ({ turn: 360, rad: 180 / Math.PI, grad: 0.9 }[unit] ?? 1);
+  return ((deg % 360) + 360) % 360;
+}
+
+// The a and b of a chroma and hue, for lch() and oklch().
+function polar(chroma, rawHue) {
+  const [n, unit] = [parseFloat(rawHue), rawHue.match(/[a-z]+$/)?.[0]];
+  const h = (hueDegrees(n, unit) * Math.PI) / 180;
+  return [chroma * Math.cos(h), chroma * Math.sin(h)];
 }
 
 // Mixes two colors as CSS does: percentages default to 50/50, add up to 100%
