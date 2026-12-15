@@ -183,3 +183,13 @@ test('reads SCSS rgba($color, alpha)', () => {
   const [pair] = findColorPairs('$ink: #111827;\n.a { color: rgba($ink, .6); background: #fff; }');
   assert.equal(pair.text, 'rgba(#111827, .6)');
 });
+
+test('reads keyword and clamp() font sizes as large text', () => {
+  const css = `
+.a { color: #777; background: #fff; font-size: x-large; }
+.b { color: #777; background: #fff; font-size: large; font-weight: bold; }
+.c { color: #777; background: #fff; font-size: clamp(1.5rem, 1rem + 2vw, 3rem); }
+.d { color: #777; background: #fff; font-size: clamp(1rem, 4vw, 3rem); }
+.e { color: #777; background: #fff; font: bold XX-Large serif; }`;
+  assert.deepEqual(findColorPairs(css).map((p) => p.large), [true, false, true, false, true]);
+});

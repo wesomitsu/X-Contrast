@@ -163,8 +163,16 @@ function resolveVars(value, vars, scss) {
 
 const isBold = (value) => value === 'bold' || value === 'bolder' || Number(value) >= 700;
 
-// px, pt and rem/em (assuming 16px) font sizes; anything else is unknown.
+// Absolute-size keywords at the browsers' default 16px.
+const KEYWORDS = { 'xx-small': 9, 'x-small': 10, small: 13, medium: 16, large: 18, 'x-large': 24, 'xx-large': 32, 'xxx-large': 48 };
+
+// px, pt and rem/em (assuming 16px) font sizes, keywords, and clamp() at its minimum
+// (the smallest the text gets); anything else is unknown.
 function toPx(value) {
+  value = value.toLowerCase();
+  if (value in KEYWORDS) return KEYWORDS[value];
+  const clamp = value.match(/^clamp\(([^,]+),/);
+  if (clamp) return toPx(clamp[1].trim());
   const m = value.match(/^([\d.]+)(px|pt|r?em)$/);
   if (!m) return null;
   const n = Number(m[1]);
