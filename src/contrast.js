@@ -45,6 +45,8 @@ export function parseColor(input) {
     const list = parts.split(/\s+/);
     return list.length === 3 ? `${fn}(${[...list, ...(alpha ? [alpha] : [])].join(', ')})` : all;
   });
+  // CSS Color 4 "missing" components, like oklch(98% 0 none) for a gray, count as 0.
+  if (/^(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/.test(value)) value = value.replace(/\bnone\b/g, '0');
   // Hues in any unit (deg, turn, rad, grad) and outside 0-360, like hsl(-30 80% 40%) or hwb(0.5turn 10% 20%).
   value = value.replace(/^(hsla?\(|hwb\()\s*(-?[\d.]+)(deg|turn|rad|grad)?\b/, (all, fn, n, unit) => `${fn}${hueDegrees(n, unit)}`);
   if (Object.hasOwn(NAMED, value)) return NAMED[value];
