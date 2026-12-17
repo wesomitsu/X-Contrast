@@ -66,6 +66,11 @@ test('parses oklch() and oklab()', () => {
   assert.deepEqual(parseColor('oklch(62.3% 0.214 259.815)'), [43, 127, 255]); // Tailwind v4 blue-500, #2b7fff
   assert.deepEqual(parseColor('oklch(0.5 0.1 120 / 50%)'), [92, 107, 33, 0.5]);
   assert.equal(parseColor('oklch(1.5 0 0)'), null);
+  // A missing component ("none") counts as 0, as browsers do.
+  assert.deepEqual(parseColor('oklch(1 0 none)'), [255, 255, 255]);
+  assert.deepEqual(parseColor('hsl(none 0% 50%)'), parseColor('hsl(0 0% 50%)'));
+  assert.deepEqual(parseColor('rgb(255 none 0 / none)'), [255, 0, 0, 0]);
+  assert.equal(parseColor('none'), null);
   assert.equal(parseColor('oklch(0.5 0.1 20%)'), null);
 });
 
