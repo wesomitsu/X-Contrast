@@ -102,7 +102,6 @@ test('parses color() in srgb, srgb-linear and display-p3', () => {
   assert.deepEqual(parseColor('color(display-p3 0.5 0.5 0.5)'), [128, 128, 128]);
   assert.deepEqual(parseColor('color(display-p3 1 0 0)'), [255, 0, 0]);
   assert.deepEqual(parseColor('color(display-p3 0.2 0.4 0.8)'), [27, 104, 211]);
-  assert.equal(parseColor('color(rec2020 1 0 0)'), null);
   assert.equal(parseColor('color(srgb 2 0 0)'), null);
 });
 
@@ -123,4 +122,21 @@ test('hues in turn, rad and grad, and outside 0-360', () => {
   assert.deepEqual(parseColor('oklch(62.8% 0.2577 0.5turn)'), parseColor('oklch(62.8% 0.2577 180)'));
   assert.deepEqual(parseColor('lch(50% 60 -90deg)'), parseColor('lch(50% 60 270)'));
   assert.deepEqual(parseColor(`lch(50% 60 ${Math.PI}rad)`), parseColor('lch(50% 60 180)'));
+});
+
+test('parses color() in a98-rgb, rec2020, prophoto-rgb and xyz', () => {
+  // Grays and white map to the same sRGB value in every space.
+  for (const space of ['a98-rgb', 'rec2020', 'prophoto-rgb']) {
+    assert.deepEqual(parseColor(`color(${space} 1 1 1)`), [255, 255, 255], space);
+    assert.deepEqual(parseColor(`color(${space} 0 0 0 / 0.5)`), [0, 0, 0, 0.5], space);
+  }
+  assert.deepEqual(parseColor('color(a98-rgb 0.5 0.5 0.5)'), [129, 129, 129]);
+  assert.deepEqual(parseColor('color(xyz 0.9505 1 1.089)'), [255, 255, 255]);
+  assert.deepEqual(parseColor('color(xyz-d65 0.2051 0.2159 0.2351)'), [128, 128, 128]);
+  assert.deepEqual(parseColor('color(xyz-d50 0.9642 1 0.8251)'), [255, 255, 255]);
+  // Saturated colors wider than sRGB are clipped to it.
+  assert.deepEqual(parseColor('color(rec2020 1 0 0)'), [255, 0, 0]);
+  assert.deepEqual(parseColor('color(a98-rgb 0 1 0)'), [0, 255, 0]);
+  assert.equal(parseColor('color(rec2020 2 0 0)'), null);
+  assert.equal(parseColor('color(foo 1 0 0)'), null);
 });

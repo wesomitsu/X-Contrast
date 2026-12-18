@@ -36,7 +36,7 @@ const NAMED = Object.fromEntries(
 );
 NAMED.transparent = [0, 0, 0, 0];
 
-// Returns [r, g, b] or [r, g, b, a] for #rgb(a), #rrggbb(aa), rgb(a)(), hsl(a)() (comma or space separated), hwb(), oklch(), oklab(), lab(), lch(), color(srgb|srgb-linear|display-p3 ...),
+// Returns [r, g, b] or [r, g, b, a] for #rgb(a), #rrggbb(aa), rgb(a)(), hsl(a)() (comma or space separated), hwb(), oklch(), oklab(), lab(), lch(), color() in any predefined space,
 // a named color or transparent; null otherwise.
 export function parseColor(input) {
   let value = String(input).trim().toLowerCase();
@@ -96,21 +96,14 @@ export function parseColor(input) {
     return alpha < 1 ? [...rgb, alpha] : rgb;
   }
 
-  // color(srgb | srgb-linear | display-p3 R G B [/ A]), channels 0-1 or percentages.
-  m = value.match(/^color\(\s*(srgb|srgb-linear|display-p3)\s+([\d.]+%?)\s+([\d.]+%?)\s+([\d.]+%?)\s*(?:\/\s*([\d.]+%?)\s*)?\)$/);
+  // color(<space> R G B [/ A]) in srgb, srgb-linear, display-p3, a98-rgb, rec2020,
+  // prophoto-rgb, xyz, xyz-d65 or xyz-d50; channels 0-1 or percentages.
+  m = value.match(/^color\(\s*(srgb|srgb-linear|display-p3|a98-rgb|rec2020|prophoto-rgb|xyz|xyz-d65|xyz-d50)\s+([\d.]+%?)\s+([\d.]+%?)\s+([\d.]+%?)\s*(?:\/\s*([\d.]+%?)\s*)?\)$/);
   if (m) {
     const c = m.slice(2, 5).map((raw) => (raw.endsWith('%') ? parseFloat(raw) / 100 : parseFloat(raw)));
     const alpha = parseAlpha(m[5]);
-    if (c.some((v) => v > 1) || alpha === null) return null;
-    const lin = m[1] === 'srgb-linear' ? c : c.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-    const [r, g, b] = lin;
-    const rgb = m[1] === 'srgb'
-      ? c.map((v) => Math.round(v * 255))
-      : linearToRgb(m[1] === 'srgb-linear' ? lin : [
-        1.2249401762805598 * r - 0.22494017628055996 * g,
-        -0.04205695470968816 * r + 1.0420569547096881 * g,
-        -0.019637554590334432 * r - 0.07863604555063188 * g + 1.0982736001409663 * b,
-      ]);
+    if ((!m[1].startsWith('xyz') && c.some((v) => v > 1)) || alpha === null) return null;
+    const rgb = m[1] === 'srgb' ? c.map((v) => Math.round(v * 255)) : linearToRgb(predefinedToLinearSrgb(m[1], c));
     return alpha < 1 ? [...rgb, alpha] : rgb;
   }
 
@@ -256,6 +249,57 @@ function labToRgb(L, a, b) {
     -0.9692436362808796 * d65[0] + 1.8759675015077202 * d65[1] + 0.04155505740717559 * d65[2],
     0.05563007969699366 * d65[0] - 0.20397695888897652 * d65[1] + 1.0569715142428786 * d65[2],
   ]);
+}
+
+const mul = (M, [x, y, z]) => M.map((row) => row[0] * x + row[1] * y + row[2] * z);
+// Bradford D50 to D65, and XYZ (D65) to linear sRGB.
+const D50_TO_D65 = [
+  [0.955473421488075, -0.02309845494876471, 0.06325924320057072],
+  [-0.0283697093338637, 1.0099953980813041, 0.021041441191917323],
+  [0.012314014864481998, -0.020507649298898964, 1.330365926242124],
+];
+const XYZ_TO_SRGB = [
+  [3.2409699419045226, -1.537383177570094, -0.4986107602930034],
+  [-0.9692436362808796, 1.8759675015077202, 0.04155505740717559],
+  [0.05563007969699366, -0.20397695888897652, 1.0569715142428786],
+];
+const srgbDecode = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+// Per space: how to undo its transfer curve, its linear-to-XYZ matrix, and whether that XYZ is D50.
+const SPACES = {
+  'srgb-linear': [(v) => v, null],
+  'display-p3': [srgbDecode, [
+    [0.4865709486482162, 0.26566769316909306, 0.1982172852343625],
+    [0.2289745640697488, 0.6917385218365064, 0.079286914093745],
+    [0, 0.04511338185890264, 1.043944368900976],
+  ]],
+  'a98-rgb': [(v) => v ** (563 / 256), [
+    [0.5766690429101305, 0.1855582379065463, 0.1882286462349947],
+    [0.29734497525053605, 0.6273635662554661, 0.07529145849399788],
+    [0.02703136138641234, 0.07068885253582723, 0.9913375368376388],
+  ]],
+  rec2020: [(v) => (v < 0.018053968510807 * 4.5 ? v / 4.5 : ((v + 0.09929682680944) / 1.09929682680944) ** (1 / 0.45)), [
+    [0.6369580483012914, 0.14461690358620832, 0.1688809751641721],
+    [0.2627002120112671, 0.6779980715188708, 0.05930171646986196],
+    [0, 0.028072693049087428, 1.060985057710791],
+  ]],
+  'prophoto-rgb': [(v) => (v <= 16 / 512 ? v / 16 : v ** 1.8), [
+    [0.7977604896723027, 0.13518583717574031, 0.0313493495815248],
+    [0.2880711282292934, 0.7118432178101014, 0.00008565396060525902],
+    [0, 0, 0.8251046025104601],
+  ], true],
+  xyz: [(v) => v, 'xyz'],
+  'xyz-d65': [(v) => v, 'xyz'],
+  'xyz-d50': [(v) => v, 'xyz', true],
+};
+
+// A color() value in a predefined space to linear-light sRGB (possibly outside 0-1).
+function predefinedToLinearSrgb(space, channels) {
+  const [decode, toXyz, d50] = SPACES[space];
+  const linear = channels.map(decode);
+  if (!toXyz) return linear;
+  let xyz = toXyz === 'xyz' ? linear : mul(toXyz, linear);
+  if (d50) xyz = mul(D50_TO_D65, xyz);
+  return mul(XYZ_TO_SRGB, xyz);
 }
 
 // Linear-light sRGB to 0-255; values outside sRGB are clipped to it.
