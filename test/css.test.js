@@ -193,3 +193,13 @@ test('reads keyword and clamp() font sizes as large text', () => {
 .e { color: #777; background: #fff; font: bold XX-Large serif; }`;
   assert.deepEqual(findColorPairs(css).map((p) => p.large), [true, false, true, false, true]);
 });
+
+test('reads max() and min() font sizes for large text', () => {
+  const css = `
+.a { color: #777; background: #fff; font-size: max(24px, 5vw); }
+.b { color: #777; background: #fff; font-size: max(1rem, 4vw); }
+.c { color: #777; background: #fff; font-size: min(2rem, 30px); }
+.d { color: #777; background: #fff; font-size: min(2rem, 5vw); }
+.e { color: #777; background: #fff; font-size: max(1rem, calc(1rem + 2vw)); }`;
+  assert.deepEqual(findColorPairs(css).map((p) => p.large), [true, false, true, false, false]);
+});
