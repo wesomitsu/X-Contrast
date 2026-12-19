@@ -166,13 +166,24 @@ const isBold = (value) => value === 'bold' || value === 'bolder' || Number(value
 // Absolute-size keywords at the browsers' default 16px.
 const KEYWORDS = { 'xx-small': 9, 'x-small': 10, small: 13, medium: 16, large: 18, 'x-large': 24, 'xx-large': 32, 'xxx-large': 48 };
 
-// px, pt and rem/em (assuming 16px) font sizes, keywords, and clamp() at its minimum
-// (the smallest the text gets); anything else is unknown.
+// px, pt and rem/em (assuming 16px) font sizes, keywords, clamp() at its minimum
+// (the smallest the text gets), and max()/min() of sizes; anything else is unknown.
 function toPx(value) {
-  value = value.toLowerCase();
+  value = value.toLowerCase().trim();
   if (value in KEYWORDS) return KEYWORDS[value];
   const clamp = value.match(/^clamp\(([^,]+),/);
   if (clamp) return toPx(clamp[1].trim());
+  const fn = value.match(/^(max|min)\((.*)\)$/);
+  if (fn) {
+    // Flat argument lists only; a nested function like calc() is unknown.
+    if (/[()]/.test(fn[2])) return null;
+    const sizes = fn[2].split(',').map(toPx);
+    const known = sizes.filter((n) => n !== null);
+    // max() is never smaller than its largest known size (like max(24px, 5vw));
+    // min() can only be read when every size is known.
+    if (fn[1] === 'max') return known.length ? Math.max(...known) : null;
+    return known.length === sizes.length ? Math.min(...known) : null;
+  }
   const m = value.match(/^([\d.]+)(px|pt|r?em)$/);
   if (!m) return null;
   const n = Number(m[1]);
