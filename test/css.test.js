@@ -203,3 +203,12 @@ test('reads max() and min() font sizes for large text', () => {
 .e { color: #777; background: #fff; font-size: max(1rem, calc(1rem + 2vw)); }`;
   assert.deepEqual(findColorPairs(css).map((p) => p.large), [true, false, true, false, false]);
 });
+
+test('reads percentage font sizes at 16px for large text', () => {
+  const css = `
+.a { color: #777; background: #fff; font-size: 150%; }
+.b { color: #777; background: #fff; font-size: 120%; font-weight: 700; }
+.c { color: #777; background: #fff; font-size: 110%; font-weight: bold; }
+.d { color: #777; background: #fff; font: italic bold 125%/1.2 serif; }`;
+  assert.deepEqual(findColorPairs(css).map((p) => p.large), [true, true, false, true]);
+});

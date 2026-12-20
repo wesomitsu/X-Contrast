@@ -166,7 +166,7 @@ const isBold = (value) => value === 'bold' || value === 'bolder' || Number(value
 // Absolute-size keywords at the browsers' default 16px.
 const KEYWORDS = { 'xx-small': 9, 'x-small': 10, small: 13, medium: 16, large: 18, 'x-large': 24, 'xx-large': 32, 'xxx-large': 48 };
 
-// px, pt and rem/em (assuming 16px) font sizes, keywords, clamp() at its minimum
+// px, pt, rem/em and % (assuming 16px) font sizes, keywords, clamp() at its minimum
 // (the smallest the text gets), and max()/min() of sizes; anything else is unknown.
 function toPx(value) {
   value = value.toLowerCase().trim();
@@ -184,9 +184,10 @@ function toPx(value) {
     if (fn[1] === 'max') return known.length ? Math.max(...known) : null;
     return known.length === sizes.length ? Math.min(...known) : null;
   }
-  const m = value.match(/^([\d.]+)(px|pt|r?em)$/);
+  const m = value.match(/^([\d.]+)(px|pt|r?em|%)$/);
   if (!m) return null;
   const n = Number(m[1]);
+  if (m[2] === '%') return (n * 16) / 100;
   return m[2] === 'px' ? n : m[2] === 'pt' ? (n * 4) / 3 : n * 16;
 }
 
