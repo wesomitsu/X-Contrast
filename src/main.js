@@ -31,10 +31,17 @@ export async function run({ env = process.env, client } = {}) {
   // `variables`: files whose variables every checked file can use, e.g. "src/tokens.css".
   let shared = '';
   for (const name of list('variables')) shared += extractCss(name, await gh.fileContent(name, pr.head.sha)) + '\n';
+  // `only-changed-lines`: report only rules with a line the PR added or changed.
+  const onlyChanged = input('only-changed-lines', 'false') === 'true';
   const results = [];
   for (const file of files) {
     const css = extractCss(file.filename, await gh.fileContent(file.filename, pr.head.sha));
-    results.push(...checkPairs(findColorPairs(css, shared), level).map((r) => ({ file: file.filename, ...r })));
+    let pairs = findColorPairs(css, shared);
+    if (onlyChanged) {
+      const added = addedLines(file.patch);
+      if (added) pairs = pairs.filter((p) => [...added].some((n) => n >= p.line && n <= p.endLine));
+    }
+    results.push(...checkPairs(pairs, level).map((r) => ({ file: file.filename, ...r })));
   }
 
   const report = formatReport(results, level);
@@ -55,6 +62,21 @@ export async function run({ env = process.env, client } = {}) {
   const failing = results.filter((r) => !r.pass).length;
   if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `checked=${results.length}\nfailures=${failing}\n`);
   return failing && input('fail-on-error', 'true') === 'true' ? 1 : 0;
+}
+
+// The new-side line numbers a unified diff adds, or null when there is no patch
+// (GitHub leaves it out for very large diffs), so the whole file is checked.
+export function addedLines(patch) {
+  if (typeof patch !== 'string') return null;
+  const lines = new Set();
+  let n = 0;
+  for (const row of patch.split('\n')) {
+    const hunk = row.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+    if (hunk) n = Number(hunk[1]);
+    else if (row.startsWith('+')) lines.add(n++);
+    else if (!row.startsWith('-') && !row.startsWith('\\')) n++;
+  }
+  return lines;
 }
 
 // A workflow command that GitHub shows on that line of the PR's diff.

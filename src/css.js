@@ -40,6 +40,7 @@ export function findColorPairs(css, shared = '') {
       const block = stack.pop();
       if (block) {
         block.body += clean.slice(last, i);
+        block.end = i;
         if (inDark(sharedClean.length + i)) {
           const pair = readRule(block, clean, darkVars, scss, 'dark');
           if (pair) pairs.push(pair);
@@ -61,7 +62,7 @@ export function findColorPairs(css, shared = '') {
   return pairs.sort((a, b) => a.line - b.line);
 }
 
-function readRule({ head, at, body }, css, vars, scss, scheme) {
+function readRule({ head, at, body, end }, css, vars, scss, scheme) {
   let schemes = false;
   let text = null;
   let background = null;
@@ -110,6 +111,8 @@ function readRule({ head, at, body }, css, vars, scss, scheme) {
     large: size !== null && (size >= 24 || (size >= 18.66 && bold)),
   };
   if (schemes) Object.defineProperty(pair, 'schemes', { value: true });
+  // The rule's last line, so a change anywhere in its block can be told apart.
+  Object.defineProperty(pair, 'endLine', { value: css.slice(0, end).split('\n').length });
   return pair;
 }
 
