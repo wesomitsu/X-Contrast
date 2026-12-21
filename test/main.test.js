@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { annotation, run } from '../src/main.js';
+import { addedLines, annotation, run } from '../src/main.js';
 
 function setup(files) {
   const dir = mkdtempSync(join(tmpdir(), 'xc-'));
@@ -130,4 +130,34 @@ test('a read-only token (fork PR) skips the comment but still reports', async ()
     throw Object.assign(new Error('GitHub API POST /issues/3/comments failed with 500'), { status: 500 });
   };
   await assert.rejects(run({ env, client }), /failed with 500/);
+});
+
+test('addedLines reads the new-side line numbers of a patch', () => {
+  const patch = '@@ -1,3 +1,4 @@\n .a { color: #000; }\n-.b { color: #111; }\n+.b { color: #777; }\n+.c { color: #222; }\n \\ No newline at end of file\n@@ -10,2 +11,2 @@\n .d {}\n+.e {}';
+  assert.deepEqual([...addedLines(patch)], [2, 3, 12]);
+  assert.equal(addedLines(undefined), null);
+});
+
+test('only-changed-lines skips rules the PR did not touch', async () => {
+  const css = '.old { color: #777; background: #fff; }\n.new {\n  color: #000;\n  background: #888;\n}\n';
+  const { env, client, comments } = setup({ 'a.css': css });
+  client.changedFiles = async () => [{ filename: 'a.css', status: 'modified', patch: '@@ -2,3 +2,3 @@\n .new {\n-  color: #fff;\n+  color: #000;\n   background: #888;' }];
+  process.env['INPUT_ONLY-CHANGED-LINES'] = 'true';
+  try {
+    assert.equal(await run({ env, client }), 0);
+    assert.match(comments[0].body, /all 1 color pairs pass/);
+    assert.doesNotMatch(comments[0].body, /\.old/);
+  } finally {
+    delete process.env['INPUT_ONLY-CHANGED-LINES'];
+  }
+});
+
+test('only-changed-lines checks the whole file when GitHub gives no patch', async () => {
+  const { env, client } = setup({ 'a.css': '.old { color: #777; background: #fff; }' });
+  process.env['INPUT_ONLY-CHANGED-LINES'] = 'true';
+  try {
+    assert.equal(await run({ env, client }), 1);
+  } finally {
+    delete process.env['INPUT_ONLY-CHANGED-LINES'];
+  }
 });

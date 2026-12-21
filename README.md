@@ -42,6 +42,7 @@ The same table is added to the run's summary page, and each failing rule is flag
 | `paths` | (all) | Only check files under these folders, comma or newline separated |
 | `exclude` | (none) | Skip files under these folders (like `vendor/, dist/`), even inside `paths` |
 | `variables` | (none) | Files whose CSS, SCSS or Less variables every checked file can use (like `src/tokens.css`), read at the PR's head |
+| `only-changed-lines` | `false` | Only report rules that contain a line the PR added or changed, so old issues elsewhere in a touched file are left out |
 | `comment` | `true` | Post or update the PR comment |
 | `fail-on-error` | `true` | Fail the job when a pair misses the level |
 | `token` | `github.token` | Token used to read the PR and write the comment |

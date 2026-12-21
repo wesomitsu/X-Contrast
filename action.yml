@@ -19,6 +19,9 @@ inputs:
   variables:
     description: Files whose CSS, SCSS or Less variables every checked file can use, like a tokens file (comma or newline separated)
     default: ''
+  only-changed-lines:
+    description: Only report rules that contain a line the PR added or changed
+    default: 'false'
   comment:
     description: Post (or update) a comment on the PR
     default: 'true'
