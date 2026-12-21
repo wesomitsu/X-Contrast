@@ -33,3 +33,8 @@ test('reads Less files and their @variables', () => {
 }`;
   assert.deepEqual(findColorPairs(extractCss('a.less', less)), [{ selector: '.btn', line: 5, text: '#1d4ed8', background: '#fff', large: false }]);
 });
+
+test('checks PostCSS .pcss and .postcss files as CSS', () => {
+  for (const f of ['a.pcss', 'b.postcss']) assert.ok(isCheckable(f), f);
+  assert.equal(extractCss('a.pcss', '.x { color: #000; }'), '.x { color: #000; }');
+});
