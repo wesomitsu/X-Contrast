@@ -80,6 +80,10 @@ action then skips the comment with a warning and the results stay in the job
 summary, the log and the line annotations (set `comment: 'false'` to skip it
 quietly).
 
+GitHub caps a comment at 65,536 characters. When a big PR has more pairs than
+fit, the comment lists the failing pairs first and says how many rows it left
+out; the job summary still has the full table.
+
 ## Skipping a rule
 
 Put `/* x-contrast-ignore */` right before a rule to leave it out, for example a logo with brand colors:
