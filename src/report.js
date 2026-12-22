@@ -31,16 +31,32 @@ export function suggest(text, bg, min) {
   return best?.color ?? null;
 }
 
+// GitHub refuses comments longer than 65536 characters; leave room for the marker.
+export const COMMENT_LIMIT = 65000;
+
 // results: [{ file, line, selector, text, background, ratio, pass }]
-export function formatReport(results, level) {
+// With maxLength, a report that would be longer lists failing pairs first and
+// leaves out the rows that don't fit, saying how many and where to find them.
+export function formatReport(results, level, { maxLength = Infinity } = {}) {
   const failing = results.filter((r) => !r.pass);
   if (results.length === 0) return '### X-Contrast\nNo text/background color pairs found in the changed CSS.';
   const head = failing.length
     ? `### X-Contrast: ${failing.length} of ${results.length} color pairs fail WCAG ${level}`
     : `### X-Contrast: all ${results.length} color pairs pass WCAG ${level}`;
-  const rows = results.map(
-    (r) =>
-      `| ${r.pass ? '✅' : '❌'} | \`${r.file}:${r.line}\` | \`${r.selector.replace(/\|/g, '\\|')}\` | \`${r.text}\` on \`${r.background}\` | ${r.ratio.toFixed(2)}:1${r.large ? ' (large text)' : ''} | ${r.suggestion ? `\`${r.suggestion}\`` : ''} |`,
-  );
-  return [head, '', '| | Where | Selector | Colors | Ratio | Try |', '|---|---|---|---|---|---|', ...rows].join('\n');
+  const row = (r) =>
+    `| ${r.pass ? '✅' : '❌'} | \`${r.file}:${r.line}\` | \`${r.selector.replace(/\|/g, '\\|')}\` | \`${r.text}\` on \`${r.background}\` | ${r.ratio.toFixed(2)}:1${r.large ? ' (large text)' : ''} | ${r.suggestion ? `\`${r.suggestion}\`` : ''} |`;
+  const top = [head, '', '| | Where | Selector | Colors | Ratio | Try |', '|---|---|---|---|---|---|'];
+  const full = [...top, ...results.map(row)].join('\n');
+  if (full.length <= maxLength) return full;
+  const ordered = [...failing, ...results.filter((r) => r.pass)];
+  const note = (n) => `\n\n${n} more ${n === 1 ? 'row' : 'rows'} left out to fit in a comment; the job summary has them all.`;
+  let text = top.join('\n');
+  let shown = 0;
+  for (const r of ordered) {
+    const next = `${text}\n${row(r)}`;
+    if (next.length + note(ordered.length - shown - 1).length > maxLength) break;
+    text = next;
+    shown++;
+  }
+  return text + note(ordered.length - shown);
 }

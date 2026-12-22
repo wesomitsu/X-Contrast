@@ -2,7 +2,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { findColorPairs } from './css.js';
 import { createClient } from './github.js';
 import { extractCss, isCheckable } from './sources.js';
-import { checkPairs, formatReport } from './report.js';
+import { checkPairs, COMMENT_LIMIT, formatReport } from './report.js';
 
 const input = (name, fallback = '') => process.env[`INPUT_${name.toUpperCase()}`]?.trim() || fallback;
 
@@ -49,7 +49,7 @@ export async function run({ env = process.env, client } = {}) {
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${report}\n`);
   if (input('comment', 'true') === 'true') {
     try {
-      await gh.upsertComment(pr.number, report);
+      await gh.upsertComment(pr.number, formatReport(results, level, { maxLength: COMMENT_LIMIT }));
     } catch (err) {
       // On pull requests from forks the default token is read-only; the summary,
       // log and annotations still carry the results, so don't fail the job over it.
