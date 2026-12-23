@@ -95,7 +95,7 @@ Put `/* x-contrast-ignore */` right before a rule to leave it out, for example a
 
 ## How it works
 
-It uses the GitHub REST API to list the PR's changed files, read each `.css`
+It uses the GitHub REST API (on GitHub Enterprise Server, the server's own API from `GITHUB_API_URL`) to list the PR's changed files, read each `.css`
 file at the PR's head commit, and create or update its comment. No dependencies.
 
 ## Development

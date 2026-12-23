@@ -16,7 +16,7 @@ export async function run({ env = process.env, client } = {}) {
 
   const level = input('level', 'AA').toUpperCase();
   if (level !== 'AA' && level !== 'AAA') throw new Error('level must be AA or AAA');
-  const gh = client ?? createClient({ token: input('token'), repo: env.GITHUB_REPOSITORY });
+  const gh = client ?? createClient({ token: input('token'), repo: env.GITHUB_REPOSITORY, api: env.GITHUB_API_URL || undefined });
 
   // Optional comma/newline separated folder or file prefixes, e.g. "src/styles, app/".
   // `exclude` takes the same form and wins, e.g. "vendor/, dist/".

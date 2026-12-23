@@ -161,3 +161,17 @@ test('only-changed-lines checks the whole file when GitHub gives no patch', asyn
     delete process.env['INPUT_ONLY-CHANGED-LINES'];
   }
 });
+
+test('talks to GITHUB_API_URL, as on GitHub Enterprise Server', async () => {
+  const { env } = setup({});
+  const urls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => (urls.push(url), { ok: true, json: async () => [] });
+  try {
+    await run({ env: { ...env, GITHUB_REPOSITORY: 'o/r', GITHUB_API_URL: 'https://ghe.example.com/api/v3' } });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.ok(urls.length > 0);
+  assert.ok(urls.every((u) => u.startsWith('https://ghe.example.com/api/v3/repos/o/r/')), urls.join('\n'));
+});

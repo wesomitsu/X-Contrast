@@ -54,3 +54,10 @@ test('throws on API errors', async () => {
   const { fetch } = fakeFetch({});
   await assert.rejects(createClient({ token: 't', repo: 'o/r', fetch }).changedFiles(7), (err) => /failed with 404/.test(err.message) && err.status === 404);
 });
+
+test('uses the given API URL, as on GitHub Enterprise Server', async () => {
+  const urls = [];
+  const fetch = async (url) => (urls.push(url), { ok: true, json: async () => [] });
+  await createClient({ token: 't', repo: 'o/r', fetch, api: 'https://ghe.example.com/api/v3/' }).changedFiles(7);
+  assert.equal(urls[0], 'https://ghe.example.com/api/v3/repos/o/r/pulls/7/files?per_page=100&page=1');
+});
