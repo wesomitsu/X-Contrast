@@ -2,6 +2,8 @@ export const MARKER = '<!-- x-contrast -->';
 
 // Minimal GitHub REST client using fetch. `fetch` can be swapped in tests.
 export function createClient({ token, repo, fetch = globalThis.fetch, api = 'https://api.github.com' }) {
+  // On GitHub Enterprise Server the API lives on the server itself (GITHUB_API_URL).
+  api = api.replace(/\/+$/, '');
   async function request(method, path, body, accept = 'application/vnd.github+json') {
     const res = await fetch(`${api}/repos/${repo}${path}`, {
       method,
