@@ -61,9 +61,10 @@ export function parseColor(input) {
     return a < 1 ? [...base.slice(0, 3), a] : base.slice(0, 3);
   }
 
-  // color-mix(in srgb|oklab, A [p%], B [p%]), as Tailwind v4 writes opacity:
-  // color-mix(in oklab, var(--color-blue-500) 50%, transparent).
-  let m = value.match(/^color-mix\(\s*in\s+(srgb|oklab)\s*,(.*)\)$/);
+  // color-mix(in <space>, A [p%], B [p%]), as Tailwind v4 writes opacity:
+  // color-mix(in oklab, var(--color-blue-500) 50%, transparent). Spaces: srgb,
+  // srgb-linear, oklab, lab, xyz, xyz-d65 and xyz-d50.
+  let m = value.match(/^color-mix\(\s*in\s+(srgb-linear|srgb|oklab|lab|xyz-d65|xyz-d50|xyz)\s*,(.*)\)$/);
   if (m) return mixColors(m[1], m[2]);
 
   // oklch(L C H [/ A]) and oklab(L a b [/ A]), as Tailwind v4 and modern design tokens write them.
@@ -192,14 +193,20 @@ function mixColors(space, args) {
   else if (p2 === null) p2 = 1 - p1;
   const sum = p1 + p2;
   if (!(sum > 0)) return null;
-  const coords = (c) => (space === 'oklab' ? rgbToOklab(c) : c.slice(0, 3));
+  // XYZ is a linear map of linear-light sRGB, so mixing in it gives the same color.
+  const linear = space === 'srgb-linear' || space.startsWith('xyz');
+  const coords = (c) => {
+    if (space === 'oklab') return rgbToOklab(c);
+    if (space === 'lab') return rgbToLab(c);
+    return linear ? c.slice(0, 3).map((v) => srgbDecode(v / 255)) : c.slice(0, 3);
+  };
   const [a1, a2] = items.map((x) => x.color[3] ?? 1);
   const [w1, w2] = [(a1 * p1) / sum, (a2 * p2) / sum];
   const alpha = w1 + w2;
   if (!alpha) return [0, 0, 0, 0];
   const [c1, c2] = items.map((x) => coords(x.color));
   const mixed = c1.map((v, i) => (v * w1 + c2[i] * w2) / alpha);
-  const rgb = space === 'oklab' ? oklabToRgb(...mixed) : mixed.map(Math.round);
+  const rgb = space === 'oklab' ? oklabToRgb(...mixed) : space === 'lab' ? labToRgb(...mixed) : linear ? linearToRgb(mixed) : mixed.map(Math.round);
   const a = alpha * Math.min(1, sum);
   return a < 1 ? [...rgb, a] : rgb;
 }
@@ -218,6 +225,18 @@ function rgbToOklab(rgb) {
     1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
     0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
   ];
+}
+
+// sRGB (0-255) to CIE Lab (D50), via XYZ and the Bradford D65 to D50 adaptation.
+function rgbToLab(rgb) {
+  const xyz = mul(D65_TO_D50, mul(SRGB_TO_XYZ, rgb.slice(0, 3).map((c) => srgbDecode(c / 255))));
+  const white = [0.3457 / 0.3585, 1, (1 - 0.3457 - 0.3585) / 0.3585];
+  const [e, k] = [216 / 24389, 24389 / 27];
+  const [fx, fy, fz] = xyz.map((v, i) => {
+    const r = v / white[i];
+    return r > e ? Math.cbrt(r) : (k * r + 16) / 116;
+  });
+  return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
 }
 
 // OKLab to sRGB (0-255); colors outside sRGB are clipped to it.
@@ -262,6 +281,16 @@ const XYZ_TO_SRGB = [
   [3.2409699419045226, -1.537383177570094, -0.4986107602930034],
   [-0.9692436362808796, 1.8759675015077202, 0.04155505740717559],
   [0.05563007969699366, -0.20397695888897652, 1.0569715142428786],
+];
+const SRGB_TO_XYZ = [
+  [0.41239079926595934, 0.357584339383878, 0.1804807884018343],
+  [0.21263900587151027, 0.715168678767756, 0.07219231536073371],
+  [0.01933081871559182, 0.11919477979462598, 0.9505321522496607],
+];
+const D65_TO_D50 = [
+  [1.0479298208405488, 0.022946793341019088, -0.05019222954313557],
+  [0.029627815688159344, 0.990434484573249, -0.01707382502938514],
+  [-0.009243058152591178, 0.015055144896577895, 0.7518742899580008],
 ];
 const srgbDecode = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 // Per space: how to undo its transfer curve, its linear-to-XYZ matrix, and whether that XYZ is D50.

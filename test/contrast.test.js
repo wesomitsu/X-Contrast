@@ -92,7 +92,7 @@ test('parses color-mix() in srgb and oklab', () => {
   assert.deepEqual(parseColor('color-mix(in oklab, oklch(62.3% 0.214 259.815) 50%, transparent)'), [43, 127, 255, 0.5]);
   // Percentages under 100% in total make the result see-through.
   assert.deepEqual(parseColor('color-mix(in srgb, red 30%, blue 30%)'), [128, 0, 128, 0.6]);
-  for (const v of ['color-mix(in hsl, red, blue)', 'color-mix(in srgb, red 0%, blue 0%)', 'color-mix(in srgb, red)', 'color-mix(in srgb, red, nope)']) assert.equal(parseColor(v), null, v);
+  for (const v of ['color-mix(in hsl, red, blue)', 'color-mix(in lch, red, blue)', 'color-mix(in srgb, red 0%, blue 0%)', 'color-mix(in srgb, red)', 'color-mix(in srgb, red, nope)']) assert.equal(parseColor(v), null, v);
 });
 
 test('parses color() in srgb, srgb-linear and display-p3', () => {
@@ -139,4 +139,12 @@ test('parses color() in a98-rgb, rec2020, prophoto-rgb and xyz', () => {
   assert.deepEqual(parseColor('color(a98-rgb 0 1 0)'), [0, 255, 0]);
   assert.equal(parseColor('color(rec2020 2 0 0)'), null);
   assert.equal(parseColor('color(foo 1 0 0)'), null);
+});
+
+test('parses color-mix() in srgb-linear, xyz and lab', () => {
+  assert.deepEqual(parseColor('color-mix(in srgb-linear, white, black)'), [188, 188, 188]);
+  for (const space of ['xyz', 'xyz-d65', 'xyz-d50']) assert.deepEqual(parseColor(`color-mix(in ${space}, white, black)`), [188, 188, 188], space);
+  assert.deepEqual(parseColor('color-mix(in lab, white, black)'), [119, 119, 119]);
+  assert.deepEqual(parseColor('color-mix(in lab, #336699 100%, white)'), [51, 102, 153]);
+  assert.deepEqual(parseColor('color-mix(in srgb-linear, red 50%, transparent)'), [255, 0, 0, 0.5]);
 });
