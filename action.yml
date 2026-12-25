@@ -33,6 +33,8 @@ outputs:
     description: Number of color pairs checked
   failures:
     description: Number of pairs that missed the level
+  results-file:
+    description: Path of a JSON file with every checked pair (file, line, selector, colors, ratio, pass, suggestion)
 runs:
   using: node24
   main: src/main.js

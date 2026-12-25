@@ -175,3 +175,27 @@ test('talks to GITHUB_API_URL, as on GitHub Enterprise Server', async () => {
   assert.ok(urls.length > 0);
   assert.ok(urls.every((u) => u.startsWith('https://ghe.example.com/api/v3/repos/o/r/')), urls.join('\n'));
 });
+
+test('writes every checked pair to results-file', async () => {
+  const { env, client } = setup({ 'a.css': '.x { color: #777; background: #fff; }\n.y { color: #000; background: #fff; font-size: 32px; }' });
+  const dir = mkdtempSync(join(tmpdir(), 'xc-out-'));
+  env.RUNNER_TEMP = dir;
+  env.GITHUB_OUTPUT = join(dir, 'out');
+  process.env.INPUT_COMMENT = 'false';
+  try {
+    await run({ env, client });
+  } finally {
+    delete process.env.INPUT_COMMENT;
+  }
+  const file = join(dir, 'x-contrast-results.json');
+  assert.match(readFileSync(env.GITHUB_OUTPUT, 'utf8'), new RegExp(`results-file=${file.replace(/[.\\]/g, '\\$&')}`));
+  const data = JSON.parse(readFileSync(file, 'utf8'));
+  assert.equal(data.level, 'AA');
+  assert.equal(data.checked, 2);
+  assert.equal(data.failures, 1);
+  assert.deepEqual(data.results[0], {
+    file: 'a.css', line: 1, selector: '.x', text: '#777', background: '#fff', large: false, ratio: 4.48, pass: false, suggestion: '#767676',
+  });
+  assert.equal(data.results[1].large, true);
+  assert.equal(data.results[1].pass, true);
+});
