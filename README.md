@@ -53,6 +53,7 @@ The same table is added to the run's summary page, and each failing rule is flag
 |---|---|
 | `checked` | Number of color pairs checked |
 | `failures` | Number of pairs that missed the level |
+| `results-file` | Path of a JSON file with every checked pair: `{ level, checked, failures, results: [{ file, line, selector, text, background, large, ratio, pass, suggestion }] }` |
 
 ```yaml
 - uses: wesomitsu/X-Contrast@main
@@ -60,6 +61,10 @@ The same table is added to the run's summary page, and each failing rule is flag
   with:
     fail-on-error: 'false'
 - run: echo "${{ steps.contrast.outputs.failures }} contrast issues"
+- uses: actions/upload-artifact@v4
+  with:
+    name: contrast-results
+    path: ${{ steps.contrast.outputs.results-file }}
 ```
 
 ## What it understands

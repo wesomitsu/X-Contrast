@@ -1,4 +1,5 @@
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { findColorPairs } from './css.js';
 import { createClient } from './github.js';
 import { extractCss, isCheckable } from './sources.js';
@@ -60,7 +61,15 @@ export async function run({ env = process.env, client } = {}) {
 
   for (const r of results.filter((x) => !x.pass)) console.log(annotation(r, level));
   const failing = results.filter((r) => !r.pass).length;
-  if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `checked=${results.length}\nfailures=${failing}\n`);
+  // Every checked pair as JSON, for a later step to upload or process.
+  let resultsFile = '';
+  if (env.RUNNER_TEMP) {
+    resultsFile = join(env.RUNNER_TEMP, 'x-contrast-results.json');
+    const rows = results.map(({ file, line, selector, text, background, large, ratio, pass, suggestion }) =>
+      ({ file, line, selector, text, background, large: Boolean(large), ratio: Number(ratio.toFixed(2)), pass, suggestion }));
+    writeFileSync(resultsFile, `${JSON.stringify({ level, checked: results.length, failures: failing, results: rows }, null, 2)}\n`);
+  }
+  if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `checked=${results.length}\nfailures=${failing}\n${resultsFile ? `results-file=${resultsFile}\n` : ''}`);
   return failing && input('fail-on-error', 'true') === 'true' ? 1 : 0;
 }
 
