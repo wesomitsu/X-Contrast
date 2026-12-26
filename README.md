@@ -1,6 +1,6 @@
 # X-Contrast
 
-A GitHub Action that checks the color contrast of CSS changed in a pull request.
+A GitHub Action that checks the color contrast of CSS changed in a pull request (or a push).
 It finds rules that set both `color` and a background, checks each pair against
 [WCAG 2.x](https://www.w3.org/TR/WCAG21/#contrast-minimum), and posts one comment
 on the PR with the results and a suggested fix for each failing pair (updated on every push, never duplicated).
@@ -33,6 +33,20 @@ The same table is added to the run's summary page, and each failing rule is flag
 > |---|---|---|---|---|---|
 > | ✅ | `examples/demo.css:2` | `.button-primary` | `#ffffff` on `#1d4ed8` | 6.70:1 |  |
 > | ❌ | `examples/demo.css:3` | `.hint` | `#94a3b8` on `#ffffff` | 2.56:1 | `#6c7786` |
+
+### On pushes
+
+Run it on `push` too, to check what lands on `main` (from direct pushes or merges)
+without a PR. It checks the files the push changed, at the pushed commit, and
+reports in the job summary, the log and line annotations; there is no comment
+to post, so it only needs `contents: read`.
+
+```yaml
+on:
+  pull_request:
+  push:
+    branches: [main]
+```
 
 ## Inputs
 

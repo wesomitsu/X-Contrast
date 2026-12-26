@@ -199,3 +199,26 @@ test('writes every checked pair to results-file', async () => {
   assert.equal(data.results[1].large, true);
   assert.equal(data.results[1].pass, true);
 });
+
+test('a push checks the files it changed, without a comment', async () => {
+  const { env, client, comments } = setup({ 'a.css': '.x { color: #777; background: #fff; }' });
+  writeFileSync(env.GITHUB_EVENT_PATH, JSON.stringify({ before: 'b1', after: 'a2' }));
+  const calls = [];
+  client.pushedFiles = async (before, after) => {
+    calls.push([before, after]);
+    return [{ filename: 'a.css', status: 'modified' }, { filename: 'gone.css', status: 'removed' }];
+  };
+  const refs = [];
+  const read = client.fileContent;
+  client.fileContent = async (path, ref) => (refs.push(ref), read(path));
+  assert.equal(await run({ env, client }), 1);
+  assert.deepEqual(calls, [['b1', 'a2']]);
+  assert.deepEqual(refs, ['a2']);
+  assert.equal(comments.length, 0);
+});
+
+test('a branch deletion push checks nothing', async () => {
+  const { env, client } = setup({});
+  writeFileSync(env.GITHUB_EVENT_PATH, JSON.stringify({ before: 'b1', after: '0000000000000000000000000000000000000000' }));
+  assert.equal(await run({ env, client }), 0);
+});

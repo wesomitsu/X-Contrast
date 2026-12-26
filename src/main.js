@@ -10,10 +10,13 @@ const input = (name, fallback = '') => process.env[`INPUT_${name.toUpperCase()}`
 export async function run({ env = process.env, client } = {}) {
   const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8'));
   const pr = event.pull_request;
-  if (!pr) {
-    console.log('Not a pull_request event, nothing to check.');
+  // A push (e.g. to main) checks the files it changed; there is no PR to comment on.
+  const push = !pr && event.after && !/^0+$/.test(event.after) ? event : null;
+  if (!pr && !push) {
+    console.log('Not a pull_request or push event, nothing to check.');
     return 0;
   }
+  const sha = pr ? pr.head.sha : push.after;
 
   const level = input('level', 'AA').toUpperCase();
   if (level !== 'AA' && level !== 'AAA') throw new Error('level must be AA or AAA');
@@ -26,17 +29,18 @@ export async function run({ env = process.env, client } = {}) {
   const paths = list('paths');
   const exclude = list('exclude');
   const wanted = (name) => (paths.length === 0 || paths.some((p) => under(name, p))) && !exclude.some((p) => under(name, p));
-  const files = (await gh.changedFiles(pr.number)).filter(
+  const changed = pr ? await gh.changedFiles(pr.number) : await gh.pushedFiles(push.before, push.after);
+  const files = changed.filter(
     (f) => isCheckable(f.filename) && f.status !== 'removed' && wanted(f.filename),
   );
   // `variables`: files whose variables every checked file can use, e.g. "src/tokens.css".
   let shared = '';
-  for (const name of list('variables')) shared += extractCss(name, await gh.fileContent(name, pr.head.sha)) + '\n';
+  for (const name of list('variables')) shared += extractCss(name, await gh.fileContent(name, sha)) + '\n';
   // `only-changed-lines`: report only rules with a line the PR added or changed.
   const onlyChanged = input('only-changed-lines', 'false') === 'true';
   const results = [];
   for (const file of files) {
-    const css = extractCss(file.filename, await gh.fileContent(file.filename, pr.head.sha));
+    const css = extractCss(file.filename, await gh.fileContent(file.filename, sha));
     let pairs = findColorPairs(css, shared);
     if (onlyChanged) {
       const added = addedLines(file.patch);
@@ -48,7 +52,7 @@ export async function run({ env = process.env, client } = {}) {
   const report = formatReport(results, level);
   console.log(report);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${report}\n`);
-  if (input('comment', 'true') === 'true') {
+  if (pr && input('comment', 'true') === 'true') {
     try {
       await gh.upsertComment(pr.number, formatReport(results, level, { maxLength: COMMENT_LIMIT }));
     } catch (err) {

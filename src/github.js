@@ -30,6 +30,13 @@ export function createClient({ token, repo, fetch = globalThis.fetch, api = 'htt
       }
     },
 
+    // Files changed by a push: between two commits, or by one commit when
+    // `before` is missing (a new branch). The compare API lists up to 300 files.
+    async pushedFiles(before, after) {
+      if (!before || /^0+$/.test(before)) return (await request('GET', `/commits/${after}`)).files ?? [];
+      return (await request('GET', `/compare/${before}...${after}`)).files ?? [];
+    },
+
     fileContent(path, ref) {
       const encoded = path.split('/').map(encodeURIComponent).join('/');
       return request('GET', `/contents/${encoded}?ref=${encodeURIComponent(ref)}`, null, 'application/vnd.github.raw');
