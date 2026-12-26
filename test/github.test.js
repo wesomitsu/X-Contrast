@@ -61,3 +61,13 @@ test('uses the given API URL, as on GitHub Enterprise Server', async () => {
   await createClient({ token: 't', repo: 'o/r', fetch, api: 'https://ghe.example.com/api/v3/' }).changedFiles(7);
   assert.equal(urls[0], 'https://ghe.example.com/api/v3/repos/o/r/pulls/7/files?per_page=100&page=1');
 });
+
+test('lists the files a push changed, or a new branch commit changed', async () => {
+  const { fetch } = fakeFetch({
+    'GET /compare/b1...a2': { files: [{ filename: 'a.css' }] },
+    'GET /commits/a2': { files: [{ filename: 'new.css' }] },
+  });
+  const gh = createClient({ token: 't', repo: 'o/r', fetch });
+  assert.deepEqual(await gh.pushedFiles('b1', 'a2'), [{ filename: 'a.css' }]);
+  assert.deepEqual(await gh.pushedFiles('0000000000000000000000000000000000000000', 'a2'), [{ filename: 'new.css' }]);
+});

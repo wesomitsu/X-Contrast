@@ -1,5 +1,5 @@
 name: X-Contrast
-description: Check WCAG color contrast in the CSS changed by a pull request and comment the results.
+description: Check WCAG color contrast in the CSS changed by a pull request or push and comment the results.
 branding:
   icon: eye
   color: purple
