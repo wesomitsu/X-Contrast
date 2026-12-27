@@ -70,6 +70,7 @@ function readRule({ head, at, body, end }, css, vars, scss, scheme) {
   let bold = false;
   let fill = null;
   let clipText = false;
+  let bgCurrent = null;
   for (const decl of body.split(';')) {
     const i = decl.indexOf(':');
     if (i < 0) continue;
@@ -84,8 +85,10 @@ function readRule({ head, at, body, end }, css, vars, scss, scheme) {
     else if (prop === '-webkit-text-fill-color') fill = /^currentcolor$/i.test(value) ? null : firstColor(value);
     // With background-clip: text the background paints the letters, it is not behind them.
     else if (/^(-webkit-)?background-clip$/.test(prop)) clipText = /\btext\b/i.test(value);
-    else if (prop === 'background-color') background = firstColor(value) ?? background;
-    else if (prop === 'background') background = (/gradient\(/i.test(value) ? colors(value) : firstColor(value)) ?? background;
+    // currentColor is the rule's color, which may be set after the background, so read it at the end.
+    else if (/^background(-color)?$/.test(prop) && /\bcurrentcolor\b/i.test(value)) bgCurrent = { prop, value };
+    else if (prop === 'background-color') { background = firstColor(value) ?? background; bgCurrent = null; }
+    else if (prop === 'background') { background = backgroundColors(value) ?? background; bgCurrent = null; }
     else if (prop === 'font-size') size = toPx(value);
     else if (prop === 'font-weight') bold = isBold(value);
     else if (prop === 'font') {
@@ -99,6 +102,11 @@ function readRule({ head, at, body, end }, css, vars, scss, scheme) {
     }
   }
   if (clipText) return null;
+  // Like color-mix(in srgb, currentColor 10%, white), a tint of the text color.
+  if (bgCurrent && text) {
+    const value = bgCurrent.value.replace(/\bcurrentcolor\b/gi, text);
+    background = (bgCurrent.prop === 'background' ? backgroundColors(value) : firstColor(value)) ?? background;
+  }
   if (fill) text = fill;
   // Text over a gradient has to read on every stop, so check the stop it contrasts least with.
   if (text && Array.isArray(background)) background = worstStop(text, background);
@@ -200,6 +208,7 @@ function colors(value) {
 }
 
 const firstColor = (value) => colors(value)?.[0] ?? null;
+const backgroundColors = (value) => (/gradient\(/i.test(value) ? colors(value) : firstColor(value));
 
 function worstStop(text, stops) {
   const WHITE = [255, 255, 255];

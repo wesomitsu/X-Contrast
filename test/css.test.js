@@ -212,3 +212,15 @@ test('reads percentage font sizes at 16px for large text', () => {
 .d { color: #777; background: #fff; font: italic bold 125%/1.2 serif; }`;
   assert.deepEqual(findColorPairs(css).map((p) => p.large), [true, true, false, true]);
 });
+
+test('reads currentColor in a background as the rule\'s color', () => {
+  const css = `.tag { background: color-mix(in srgb, currentColor 10%, white); color: #1d4ed8; }
+.same { color: #333; background-color: currentColor; }
+.grad { color: navy; background: linear-gradient(white, currentcolor); }
+.none { background: currentColor; }`;
+  assert.deepEqual(findColorPairs(css), [
+    { selector: '.tag', line: 1, text: '#1d4ed8', background: 'color-mix(in srgb, #1d4ed8 10%, white)', large: false },
+    { selector: '.same', line: 2, text: '#333', background: '#333', large: false },
+    { selector: '.grad', line: 3, text: 'navy', background: 'navy', large: false },
+  ]);
+});
