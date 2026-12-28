@@ -63,8 +63,9 @@ export function parseColor(input) {
 
   // color-mix(in <space>, A [p%], B [p%]), as Tailwind v4 writes opacity:
   // color-mix(in oklab, var(--color-blue-500) 50%, transparent). Spaces: srgb,
-  // srgb-linear, oklab, lab, xyz, xyz-d65 and xyz-d50.
-  let m = value.match(/^color-mix\(\s*in\s+(srgb-linear|srgb|oklab|lab|xyz-d65|xyz-d50|xyz)\s*,(.*)\)$/);
+  // srgb-linear, oklab, lab, oklch, lch, xyz, xyz-d65 and xyz-d50 (oklch and lch
+  // take the shorter way round the hue circle, the CSS default).
+  let m = value.match(/^color-mix\(\s*in\s+(srgb-linear|srgb|oklab|oklch|lab|lch|xyz-d65|xyz-d50|xyz)(?:\s+shorter\s+hue)?\s*,(.*)\)$/);
   if (m) return mixColors(m[1], m[2]);
 
   // oklch(L C H [/ A]) and oklab(L a b [/ A]), as Tailwind v4 and modern design tokens write them.
@@ -204,11 +205,33 @@ function mixColors(space, args) {
   const [w1, w2] = [(a1 * p1) / sum, (a2 * p2) / sum];
   const alpha = w1 + w2;
   if (!alpha) return [0, 0, 0, 0];
+  if (space === 'oklch' || space === 'lch') return mixPolar(space, items, p1 / sum, w1, w2, alpha, sum);
   const [c1, c2] = items.map((x) => coords(x.color));
   const mixed = c1.map((v, i) => (v * w1 + c2[i] * w2) / alpha);
   const rgb = space === 'oklab' ? oklabToRgb(...mixed) : space === 'lab' ? labToRgb(...mixed) : linear ? linearToRgb(mixed) : mixed.map(Math.round);
   const a = alpha * Math.min(1, sum);
   return a < 1 ? [...rgb, a] : rgb;
+}
+
+// color-mix() in oklch or lch: lightness and chroma are mixed with premultiplied
+// alpha, the hue by the percentages alone, along the shorter arc. A gray has no
+// hue of its own, so it takes the other color's.
+function mixPolar(space, items, t1, w1, w2, alpha, sum) {
+  const ok = space === 'oklch';
+  const [c1, c2] = items.map((x) => {
+    const [L, a, b] = ok ? rgbToOklab(x.color) : rgbToLab(x.color);
+    const C = Math.hypot(a, b);
+    return [L, C, C < (ok ? 1e-4 : 0.02) ? null : (Math.atan2(b, a) * 180) / Math.PI];
+  });
+  let [h1, h2] = [c1[2] ?? c2[2] ?? 0, c2[2] ?? c1[2] ?? 0];
+  if (h2 - h1 > 180) h1 += 360;
+  else if (h1 - h2 > 180) h2 += 360;
+  const L = (c1[0] * w1 + c2[0] * w2) / alpha;
+  const C = (c1[1] * w1 + c2[1] * w2) / alpha;
+  const [a, b] = polar(C, String(h1 * t1 + h2 * (1 - t1)));
+  const rgb = ok ? oklabToRgb(L, a, b) : labToRgb(L, a, b);
+  const out = alpha * Math.min(1, sum);
+  return out < 1 ? [...rgb, out] : rgb;
 }
 
 // sRGB (0-255) to OKLab.

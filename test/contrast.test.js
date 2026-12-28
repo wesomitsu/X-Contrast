@@ -92,7 +92,7 @@ test('parses color-mix() in srgb and oklab', () => {
   assert.deepEqual(parseColor('color-mix(in oklab, oklch(62.3% 0.214 259.815) 50%, transparent)'), [43, 127, 255, 0.5]);
   // Percentages under 100% in total make the result see-through.
   assert.deepEqual(parseColor('color-mix(in srgb, red 30%, blue 30%)'), [128, 0, 128, 0.6]);
-  for (const v of ['color-mix(in hsl, red, blue)', 'color-mix(in lch, red, blue)', 'color-mix(in srgb, red 0%, blue 0%)', 'color-mix(in srgb, red)', 'color-mix(in srgb, red, nope)']) assert.equal(parseColor(v), null, v);
+  for (const v of ['color-mix(in hsl, red, blue)', 'color-mix(in oklch longer hue, red, blue)', 'color-mix(in srgb, red 0%, blue 0%)', 'color-mix(in srgb, red)', 'color-mix(in srgb, red, nope)']) assert.equal(parseColor(v), null, v);
 });
 
 test('parses color() in srgb, srgb-linear and display-p3', () => {
@@ -147,4 +147,16 @@ test('parses color-mix() in srgb-linear, xyz and lab', () => {
   assert.deepEqual(parseColor('color-mix(in lab, white, black)'), [119, 119, 119]);
   assert.deepEqual(parseColor('color-mix(in lab, #336699 100%, white)'), [51, 102, 153]);
   assert.deepEqual(parseColor('color-mix(in srgb-linear, red 50%, transparent)'), [255, 0, 0, 0.5]);
+});
+
+test('parses color-mix() in oklch and lch along the shorter hue arc', () => {
+  // Red (hue 29) and blue (hue 264) meet at magenta, not green.
+  assert.deepEqual(parseColor('color-mix(in oklch, red, blue)'), [186, 0, 194]);
+  assert.deepEqual(parseColor('color-mix(in oklch shorter hue, red, blue)'), [186, 0, 194]);
+  assert.deepEqual(parseColor('color-mix(in lch, red, blue)'), [245, 0, 134]);
+  // A gray takes the other color's hue, so white tints red instead of shifting it.
+  assert.deepEqual(parseColor('color-mix(in oklch, white, red)'), [255, 161, 145]);
+  assert.deepEqual(parseColor('color-mix(in oklch, white, black)'), [99, 99, 99]);
+  assert.deepEqual(parseColor('color-mix(in lch, #336699 100%, white)'), [51, 102, 153]);
+  assert.deepEqual(parseColor('color-mix(in oklch, red 50%, transparent)'), [255, 0, 0, 0.5]);
 });
