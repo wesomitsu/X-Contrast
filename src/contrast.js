@@ -63,9 +63,9 @@ export function parseColor(input) {
 
   // color-mix(in <space>, A [p%], B [p%]), as Tailwind v4 writes opacity:
   // color-mix(in oklab, var(--color-blue-500) 50%, transparent). Spaces: srgb,
-  // srgb-linear, oklab, lab, oklch, lch, xyz, xyz-d65 and xyz-d50 (oklch and lch
-  // take the shorter way round the hue circle, the CSS default).
-  let m = value.match(/^color-mix\(\s*in\s+(srgb-linear|srgb|oklab|oklch|lab|lch|xyz-d65|xyz-d50|xyz)(?:\s+shorter\s+hue)?\s*,(.*)\)$/);
+  // srgb-linear, oklab, lab, oklch, lch, hsl, hwb, xyz, xyz-d65 and xyz-d50 (the hue
+  // spaces take the shorter way round the hue circle, the CSS default).
+  let m = value.match(/^color-mix\(\s*in\s+(srgb-linear|srgb|oklab|oklch|lab|lch|hsl|hwb|xyz-d65|xyz-d50|xyz)(?:\s+shorter\s+hue)?\s*,(.*)\)$/);
   if (m) return mixColors(m[1], m[2]);
 
   // oklch(L C H [/ A]) and oklab(L a b [/ A]), as Tailwind v4 and modern design tokens write them.
@@ -205,6 +205,7 @@ function mixColors(space, args) {
   const [w1, w2] = [(a1 * p1) / sum, (a2 * p2) / sum];
   const alpha = w1 + w2;
   if (!alpha) return [0, 0, 0, 0];
+  if (space === 'hsl' || space === 'hwb') return mixCylindrical(space, items, p1 / sum, w1, w2, alpha, sum);
   if (space === 'oklch' || space === 'lch') return mixPolar(space, items, p1 / sum, w1, w2, alpha, sum);
   const [c1, c2] = items.map((x) => coords(x.color));
   const mixed = c1.map((v, i) => (v * w1 + c2[i] * w2) / alpha);
@@ -232,6 +233,55 @@ function mixPolar(space, items, t1, w1, w2, alpha, sum) {
   const rgb = ok ? oklabToRgb(L, a, b) : labToRgb(L, a, b);
   const out = alpha * Math.min(1, sum);
   return out < 1 ? [...rgb, out] : rgb;
+}
+
+// color-mix() in hsl or hwb: saturation and lightness (or whiteness and blackness)
+// are mixed with premultiplied alpha, the hue by the percentages alone, along the
+// shorter arc. A gray has no hue of its own, so it takes the other color's.
+function mixCylindrical(space, items, t1, w1, w2, alpha, sum) {
+  const [c1, c2] = items.map((x) => (space === 'hsl' ? rgbToHsl(x.color) : rgbToHwb(x.color)));
+  let [h1, h2] = [c1[0] ?? c2[0] ?? 0, c2[0] ?? c1[0] ?? 0];
+  if (h2 - h1 > 180) h1 += 360;
+  else if (h1 - h2 > 180) h2 += 360;
+  const h = (h1 * t1 + h2 * (1 - t1)) % 360;
+  const [x, y] = [1, 2].map((i) => (c1[i] * w1 + c2[i] * w2) / alpha);
+  const rgb = space === 'hsl' ? hslToRgb(h, x, y) : hwbToRgb(h, x, y);
+  const out = alpha * Math.min(1, sum);
+  return out < 1 ? [...rgb, out] : rgb;
+}
+
+// sRGB (0-255) to [hue or null for a gray, saturation, lightness] (0-1).
+function rgbToHsl(rgb) {
+  const [r, g, b] = rgb.slice(0, 3).map((c) => c / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (!d) return [null, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [(h * 60 + 360) % 360, s, l];
+}
+
+// sRGB (0-255) to [hue or null for a gray, whiteness, blackness] (0-1).
+function rgbToHwb(rgb) {
+  const [h] = rgbToHsl(rgb);
+  const c = rgb.slice(0, 3).map((v) => v / 255);
+  return [h, Math.min(...c), 1 - Math.max(...c)];
+}
+
+function hslToRgb(h, s, l) {
+  const a = s * Math.min(l, 1 - l);
+  const f = (n) => {
+    const k = (n + h / 30) % 12;
+    return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+  };
+  return [f(0), f(8), f(4)];
+}
+
+function hwbToRgb(h, w, b) {
+  if (w + b >= 1) return Array(3).fill(Math.round((255 * w) / (w + b)));
+  return hslToRgb(h, 1, 0.5).map((v) => Math.round(v * (1 - w - b) + 255 * w));
 }
 
 // sRGB (0-255) to OKLab.

@@ -92,7 +92,7 @@ test('parses color-mix() in srgb and oklab', () => {
   assert.deepEqual(parseColor('color-mix(in oklab, oklch(62.3% 0.214 259.815) 50%, transparent)'), [43, 127, 255, 0.5]);
   // Percentages under 100% in total make the result see-through.
   assert.deepEqual(parseColor('color-mix(in srgb, red 30%, blue 30%)'), [128, 0, 128, 0.6]);
-  for (const v of ['color-mix(in hsl, red, blue)', 'color-mix(in oklch longer hue, red, blue)', 'color-mix(in srgb, red 0%, blue 0%)', 'color-mix(in srgb, red)', 'color-mix(in srgb, red, nope)']) assert.equal(parseColor(v), null, v);
+  for (const v of ['color-mix(in hsv, red, blue)', 'color-mix(in oklch longer hue, red, blue)', 'color-mix(in srgb, red 0%, blue 0%)', 'color-mix(in srgb, red)', 'color-mix(in srgb, red, nope)']) assert.equal(parseColor(v), null, v);
 });
 
 test('parses color() in srgb, srgb-linear and display-p3', () => {
@@ -159,4 +159,17 @@ test('parses color-mix() in oklch and lch along the shorter hue arc', () => {
   assert.deepEqual(parseColor('color-mix(in oklch, white, black)'), [99, 99, 99]);
   assert.deepEqual(parseColor('color-mix(in lch, #336699 100%, white)'), [51, 102, 153]);
   assert.deepEqual(parseColor('color-mix(in oklch, red 50%, transparent)'), [255, 0, 0, 0.5]);
+});
+
+test('parses color-mix() in hsl and hwb along the shorter hue arc', () => {
+  // Values match Chromium's.
+  assert.deepEqual(parseColor('color-mix(in hsl, red, blue)'), [255, 0, 255]);
+  assert.deepEqual(parseColor('color-mix(in hsl, red 25%, #336699)'), [58, 41, 176]);
+  assert.deepEqual(parseColor('color-mix(in hsl, hsl(350 80% 40%), hsl(20 60% 70%))'), [221, 73, 60]);
+  // White has no hue, so the mix keeps red's.
+  assert.deepEqual(parseColor('color-mix(in hsl, white, red)'), [223, 159, 159]);
+  assert.deepEqual(parseColor('color-mix(in hsl shorter hue, red 50%, transparent)'), [255, 0, 0, 0.5]);
+  assert.deepEqual(parseColor('color-mix(in hwb, red, blue)'), [255, 0, 255]);
+  assert.deepEqual(parseColor('color-mix(in hwb, #336699, white 30%)'), [112, 148, 184]);
+  assert.deepEqual(parseColor('color-mix(in hwb, white, black)'), [128, 128, 128]);
 });
