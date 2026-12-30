@@ -173,3 +173,12 @@ test('parses color-mix() in hsl and hwb along the shorter hue arc', () => {
   assert.deepEqual(parseColor('color-mix(in hwb, #336699, white 30%)'), [112, 148, 184]);
   assert.deepEqual(parseColor('color-mix(in hwb, white, black)'), [128, 128, 128]);
 });
+
+test('parses relative colors that only set the alpha', () => {
+  assert.deepEqual(parseColor('rgb(from #1d4ed8 r g b / 50%)'), [29, 78, 216, 0.5]);
+  assert.deepEqual(parseColor('rgb(from #1d4ed8 r g b)'), [29, 78, 216]);
+  assert.deepEqual(parseColor('hsl(from navy h s l / 0.25)'), [0, 0, 128, 0.25]);
+  assert.deepEqual(parseColor('oklch(from rgb(29 78 216) l c h / 0.5)'), [29, 78, 216, 0.5]);
+  assert.deepEqual(parseColor('rgb(from #1d4ed880 r g b / alpha)'), [29, 78, 216, 128 / 255]);
+  for (const v of ['rgb(from #1d4ed8 r r b)', 'rgb(from #1d4ed8 g r b / 50%)', 'rgb(from nope r g b)', 'rgb(from red r g b / 2)']) assert.equal(parseColor(v), null, v);
+});
