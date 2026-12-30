@@ -45,6 +45,17 @@ export function parseColor(input) {
     const list = parts.split(/\s+/);
     return list.length === 3 ? `${fn}(${[...list, ...(alpha ? [alpha] : [])].join(', ')})` : all;
   });
+  // Relative colors that keep the channels and only set the alpha, the usual
+  // way to fade a token: rgb(from var(--brand) r g b / 50%), oklch(from #1d4ed8 l c h / 0.5).
+  const rel = value.match(/^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(\s*from\s+(.+?)\s+([a-z]+)\s+([a-z]+)\s+([a-z]+)\s*(?:\/\s*([\d.]+%?|alpha)\s*)?\)$/);
+  if (rel) {
+    const channels = { rgb: 'r g b', hsl: 'h s l', hwb: 'h w b', lab: 'l a b', lch: 'l c h', oklab: 'l a b', oklch: 'l c h' }[rel[1].replace(/a$/, '')];
+    const base = parseColor(rel[2]);
+    if (!base || rel.slice(3, 6).join(' ') !== channels) return null;
+    const alpha = rel[6] === undefined || rel[6] === 'alpha' ? (base[3] ?? 1) : parseAlpha(rel[6]);
+    if (alpha === null) return null;
+    return alpha < 1 ? [...base.slice(0, 3), alpha] : base.slice(0, 3);
+  }
   // CSS Color 4 "missing" components, like oklch(98% 0 none) for a gray, count as 0.
   if (/^(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/.test(value)) value = value.replace(/\bnone\b/g, '0');
   // Hues in any unit (deg, turn, rad, grad) and outside 0-360, like hsl(-30 80% 40%) or hwb(0.5turn 10% 20%).

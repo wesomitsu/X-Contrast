@@ -224,3 +224,11 @@ test('reads currentColor in a background as the rule\'s color', () => {
     { selector: '.grad', line: 3, text: 'navy', background: 'navy', large: false },
   ]);
 });
+
+test('reads relative colors built from a variable', () => {
+  const [pair] = findColorPairs(':root { --brand: #1d4ed8; }\n.badge { color: #fff; background: oklch(from var(--brand) l c h / 0.5); }');
+  assert.equal(pair.background, 'oklch(from #1d4ed8 l c h / 0.5)');
+  // Inside a gradient, the nested rgb() stays one stop and is the one checked (it reads worse than white).
+  const [grad] = findColorPairs('.g { color: #000; background: linear-gradient(rgb(from rgb(0 0 0) r g b / 10%), white); }');
+  assert.equal(grad.background, 'rgb(from rgb(0 0 0) r g b / 10%)');
+});
