@@ -8,6 +8,14 @@ const COLOR_TOKEN = /color-mix\((?:[^()]|\([^()]*\))*\)|#[\da-f]{3,8}\b|(?:rgba?
 export function findColorPairs(css, shared = '') {
   // A rule right after /* x-contrast-ignore */ is skipped.
   const marked = css.replace(/\/\*\s*x-contrast-ignore\s*\*\/\s*/g, (c) => c.replace(/[^\n]/g, ' ') + '\u0000');
+  // Every rule between /* x-contrast-ignore-start */ and /* x-contrast-ignore-end */
+  // (or the end of the file) is skipped, e.g. a vendored or brand-colored section.
+  const ignored = [];
+  for (const m of marked.matchAll(/\/\*\s*x-contrast-ignore-start\s*\*\//g)) {
+    const end = marked.slice(m.index).search(/\/\*\s*x-contrast-ignore-end\s*\*\//);
+    ignored.push([m.index, end < 0 ? marked.length : m.index + end]);
+  }
+  const skip = (at) => ignored.some(([from, to]) => at >= from && at < to);
   let clean = marked.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '));
   const sharedClean = shared.replace(/\/\*[\s\S]*?\*\//g, '') + '\n';
   const defs = sharedClean + clean;
@@ -41,6 +49,10 @@ export function findColorPairs(css, shared = '') {
       if (block) {
         block.body += clean.slice(last, i);
         block.end = i;
+        if (skip(block.at + block.head.length - block.head.trimStart().length)) {
+          last = i + 1;
+          continue;
+        }
         if (inDark(sharedClean.length + i)) {
           const pair = readRule(block, clean, darkVars, scss, 'dark');
           if (pair) pairs.push(pair);

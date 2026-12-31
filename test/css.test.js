@@ -59,6 +59,18 @@ test('skips rules marked with x-contrast-ignore', () => {
   assert.deepEqual(findColorPairs(css).map((p) => [p.selector, p.line]), [['.text', 3]]);
 });
 
+test('skips every rule between x-contrast-ignore-start and -end', () => {
+  const css = `.a { color: #777; background: #fff; }
+/* x-contrast-ignore-start */
+.b { color: #aaa; background: #fff; }
+@media (min-width: 40em) { .c { color: #bbb; background: #fff; } }
+/* x-contrast-ignore-end */
+.d { color: #888; background: #fff; }
+/* x-contrast-ignore-start */
+.e { color: #ccc; background: #fff; }`;
+  assert.deepEqual(findColorPairs(css).map((p) => p.selector), ['.a', '.d']);
+});
+
 test('reads named colors, also in the background shorthand', () => {
   const css = `.n { color: navy; background: url(red.png) no-repeat center ivory; }`;
   assert.deepEqual(findColorPairs(css), [{ selector: '.n', line: 1, text: 'navy', background: 'ivory', large: false }]);

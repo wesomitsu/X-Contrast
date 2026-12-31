@@ -113,6 +113,17 @@ Put `/* x-contrast-ignore */` right before a rule to leave it out, for example a
 .logo { color: #fbbf24; background: #fff; }
 ```
 
+To leave out a whole section, such as vendored styles, wrap it in
+`/* x-contrast-ignore-start */` and `/* x-contrast-ignore-end */` (without an
+end marker, the rest of the file is skipped):
+
+```css
+/* x-contrast-ignore-start */
+.brand-badge { color: #fbbf24; background: #fff; }
+.brand-banner { color: #fff; background: #fbbf24; }
+/* x-contrast-ignore-end */
+```
+
 ## How it works
 
 It uses the GitHub REST API (on GitHub Enterprise Server, the server's own API from `GITHUB_API_URL`) to list the PR's changed files, read each `.css`
