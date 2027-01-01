@@ -38,10 +38,14 @@ export async function run({ env = process.env, client } = {}) {
   for (const name of list('variables')) shared += extractCss(name, await gh.fileContent(name, sha)) + '\n';
   // `only-changed-lines`: report only rules with a line the PR added or changed.
   const onlyChanged = input('only-changed-lines', 'false') === 'true';
+  // `ignore-selectors`: selectors to leave out wherever they appear, e.g. ".sr-only, .logo",
+  // for CSS you can't put an ignore comment in (like generated styles).
+  const ignored = new Set(list('ignore-selectors'));
+  const kept = (p) => !p.selector.replace(/ \(dark\)$/, '').split(',').map((s) => s.trim()).some((s) => ignored.has(s));
   const results = [];
   for (const file of files) {
     const css = extractCss(file.filename, await gh.fileContent(file.filename, sha));
-    let pairs = findColorPairs(css, shared);
+    let pairs = findColorPairs(css, shared).filter(kept);
     if (onlyChanged) {
       const added = addedLines(file.patch);
       if (added) pairs = pairs.filter((p) => [...added].some((n) => n >= p.line && n <= p.endLine));
