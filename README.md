@@ -56,6 +56,7 @@ on:
 | `paths` | (all) | Only check files under these folders, comma or newline separated |
 | `exclude` | (none) | Skip files under these folders (like `vendor/, dist/`), even inside `paths` |
 | `variables` | (none) | Files whose CSS, SCSS or Less variables every checked file can use (like `src/tokens.css`), read at the PR's head |
+| `ignore-selectors` | (none) | Leave out rules with these selectors wherever they appear (like `.sr-only, .logo`), for CSS you can't add an ignore comment to; a rule with several selectors is left out if any of them is listed |
 | `only-changed-lines` | `false` | Only report rules that contain a line the PR added or changed, so old issues elsewhere in a touched file are left out |
 | `comment` | `true` | Post or update the PR comment |
 | `fail-on-error` | `true` | Fail the job when a pair misses the level |
@@ -123,6 +124,9 @@ end marker, the rest of the file is skipped):
 .brand-banner { color: #fff; background: #fbbf24; }
 /* x-contrast-ignore-end */
 ```
+
+For styles you can't edit, such as generated CSS, list the selectors in the
+`ignore-selectors` input instead.
 
 ## How it works
 

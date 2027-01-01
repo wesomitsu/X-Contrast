@@ -222,3 +222,17 @@ test('a branch deletion push checks nothing', async () => {
   writeFileSync(env.GITHUB_EVENT_PATH, JSON.stringify({ before: 'b1', after: '0000000000000000000000000000000000000000' }));
   assert.equal(await run({ env, client }), 0);
 });
+
+test('ignore-selectors leaves out rules with those selectors', async () => {
+  const { env, client, comments } = setup({
+    'a.css': '.logo { color: #fbbf24; background: #fff; }\nh1, .brand { color: #777; background: #fff; }\n.x { color: #000; background: #fff; }\n.logo-text { color: #777; background: #fff; }',
+  });
+  process.env['INPUT_IGNORE-SELECTORS'] = '.logo,\n.brand';
+  try {
+    assert.equal(await run({ env, client }), 1);
+    assert.match(comments[0].body, /1 of 2 color pairs fail/);
+    assert.match(comments[0].body, /\.logo-text/);
+  } finally {
+    delete process.env['INPUT_IGNORE-SELECTORS'];
+  }
+});
