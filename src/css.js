@@ -194,6 +194,9 @@ const KEYWORDS = { 'xx-small': 9, 'x-small': 10, small: 13, medium: 16, large: 1
 function toPx(value) {
   value = value.toLowerCase().trim();
   if (value in KEYWORDS) return KEYWORDS[value];
+  // calc() of absolute lengths, like calc(1rem + 8px) or calc(1.5 * 1rem); a
+  // viewport or other unknown unit makes the size unknown.
+  if (/^calc\(/.test(value)) return calcPx(value.slice(4));
   const clamp = value.match(/^clamp\(([^,]+),/);
   if (clamp) return toPx(clamp[1].trim());
   const fn = value.match(/^(max|min)\((.*)\)$/);
@@ -212,6 +215,53 @@ function toPx(value) {
   const n = Number(m[1]);
   if (m[2] === '%') return (n * 16) / 100;
   return m[2] === 'px' ? n : m[2] === 'pt' ? (n * 4) / 3 : n * 16;
+}
+
+// Evaluates a calc() expression of lengths (px, pt, rem, em, %) and plain
+// numbers with + - * / and parentheses. Returns px, or null when it can't.
+function calcPx(expr) {
+  const tokens = expr.match(/[\d.]+[a-z%]*|[-+*/()]/g);
+  if (!tokens || tokens.join('') !== expr.replace(/\s+/g, '')) return null;
+  let i = 0;
+  // Each value is { n, len }: len says whether it is a length (in px) or a plain number.
+  const atom = () => {
+    const t = tokens[i++];
+    if (t === '(') {
+      const v = sum();
+      return tokens[i++] === ')' ? v : null;
+    }
+    if (t === '-') {
+      const v = atom();
+      return v && { n: -v.n, len: v.len };
+    }
+    if (t === undefined || !/^[\d.]/.test(t)) return null;
+    const m = t.match(/^([\d.]+)([a-z%]*)$/);
+    if (!m[2]) return { n: Number(m[1]), len: false };
+    const px = toPx(t);
+    return px === null ? null : { n: px, len: true };
+  };
+  const product = () => {
+    let v = atom();
+    while (v && (tokens[i] === '*' || tokens[i] === '/')) {
+      const op = tokens[i++];
+      const w = atom();
+      if (!w || (op === '*' && v.len && w.len) || (op === '/' && (w.len || w.n === 0))) return null;
+      v = op === '*' ? { n: v.n * w.n, len: v.len || w.len } : { n: v.n / w.n, len: v.len };
+    }
+    return v;
+  };
+  const sum = () => {
+    let v = product();
+    while (v && (tokens[i] === '+' || tokens[i] === '-')) {
+      const op = tokens[i++];
+      const w = product();
+      if (!w || w.len !== v.len) return null;
+      v = { n: op === '+' ? v.n + w.n : v.n - w.n, len: v.len };
+    }
+    return v;
+  };
+  const v = sum();
+  return v && v.len && i === tokens.length && Number.isFinite(v.n) ? v.n : null;
 }
 
 function colors(value) {
