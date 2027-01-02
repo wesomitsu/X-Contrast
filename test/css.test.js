@@ -244,3 +244,15 @@ test('reads relative colors built from a variable', () => {
   const [grad] = findColorPairs('.g { color: #000; background: linear-gradient(rgb(from rgb(0 0 0) r g b / 10%), white); }');
   assert.equal(grad.background, 'rgb(from rgb(0 0 0) r g b / 10%)');
 });
+
+test('reads calc() font sizes made of absolute lengths for large text', () => {
+  const css = `
+.a { color: #777; background: #fff; font-size: calc(1rem + 8px); }
+.b { color: #777; background: #fff; font-size: calc(1.5 * 1rem); }
+.c { color: #777; background: #fff; font-size: calc((16px + 4px) * 1.2); }
+.d { color: #777; background: #fff; font-size: calc(1rem + 2vw); }
+.e { color: #777; background: #fff; font-size: calc(2rem - 10px); }
+.f { color: #777; background: #fff; font-size: calc(36px / 2); font-weight: 700; }
+.g { color: #777; background: #fff; font-size: calc(1rem * 1rem); }`;
+  assert.deepEqual(findColorPairs(css).map((p) => p.large), [true, true, true, false, false, false, false]);
+});

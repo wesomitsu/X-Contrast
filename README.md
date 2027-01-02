@@ -94,7 +94,7 @@ on:
 - CSS variables defined in the same file or in a `variables` file, including `var(--x, fallback)`, SCSS variables (`$brand: #1d4ed8;`) and Less variables (`@brand: #1d4ed8;`)
 - `currentColor` in a background, read as the rule's `color` (like a tinted badge, `background: color-mix(in srgb, currentColor 10%, white)`)
 - Gradient text (`background-clip: text`) is skipped, since its background paints the letters rather than sitting behind them
-- Large text: `font-size` of 24px+, or 18.66px+ with bold, in the same rule, from `font-size`/`font-weight` or the `font` shorthand (px, pt, rem/em and % at 16px, keywords like `x-large`, `clamp()` at its minimum, and `max()`/`min()` of known sizes like `max(24px, 5vw)`)
+- Large text: `font-size` of 24px+, or 18.66px+ with bold, in the same rule, from `font-size`/`font-weight` or the `font` shorthand (px, pt, rem/em and % at 16px, keywords like `x-large`, `calc()` of absolute lengths like `calc(1rem + 8px)`, `clamp()` at its minimum, and `max()`/`min()` of known sizes like `max(24px, 5vw)`)
 
 On pull requests from forks, the default token can't write comments. The
 action then skips the comment with a warning and the results stay in the job
